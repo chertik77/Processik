@@ -2,8 +2,9 @@
 
 # Processik
 
-A process manager for the terminal, written in C — see what is running on
-your machine and how much CPU and memory each process uses, on macOS and Linux.
+An interactive process manager for macOS and Linux — with live usage graphs,
+instant search, per-process details and shortcuts to pause, resume or end
+processes from the keyboard.
 
 [![C](https://img.shields.io/badge/C-A8B9CC?logo=c&style=flat&colorA=000000&colorB=000000)](https://en.cppreference.com/w/c)
 [![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&style=flat&colorA=000000&colorB=000000)](https://www.apple.com/macos)
