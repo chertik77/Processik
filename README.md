@@ -154,9 +154,6 @@ shows every process without extra permissions.
 | `make check`   | Lint, build and verify formatting                        |
 | `make clean`   | Remove `build/`                                          |
 
-Formatting and linting use clang-format and clang-tidy 23
-(`brew install clang-format llvm` on macOS).
-
 The tests use [Unity](https://github.com/ThrowTheSwitch/Unity), which is
 included, so there is nothing to install. Each `tests/test_*.c` file is a small
 program. The interface is drawn by the real termbox2 on a pseudo-terminal and
