@@ -211,10 +211,10 @@ static void move_selection(App *app, int delta)
   app->following = true;
 }
 
-static void cycle_sort(App *app)
+static void sort_by(App *app, SortKey key)
 {
-  app->view.sort_key = sort_key_next(app->view.sort_key);
-  process_list_sort(&app->processes, app->view.sort_key);
+  app->view.sort_key = key;
+  process_list_sort(&app->processes, key);
   update_visible(app);
   return_to_top(app);
 }
@@ -405,6 +405,32 @@ static void handle_search_key(App *app, const struct tb_event *event)
   }
 }
 
+static void handle_sort_key(App *app, const struct tb_event *event)
+{
+  app->view.sorting = false;
+
+  if (event->ch == 'c')
+  {
+    sort_by(app, SORT_CPU);
+  }
+  else if (event->ch == 'm')
+  {
+    sort_by(app, SORT_MEMORY);
+  }
+  else if (event->ch == 'n')
+  {
+    sort_by(app, SORT_NAME);
+  }
+  else if (event->ch == 'i')
+  {
+    sort_by(app, SORT_PID);
+  }
+  else if (event->key == TB_KEY_CTRL_C)
+  {
+    app->running = false;
+  }
+}
+
 static bool handle_move_key(App *app, const struct tb_event *event)
 {
   uint32_t ch = event->ch;
@@ -452,6 +478,12 @@ static void handle_key(App *app, const struct tb_event *event)
     return;
   }
 
+  if (app->view.sorting)
+  {
+    handle_sort_key(app, event);
+    return;
+  }
+
   if (app->view.detail_open &&
       (ch == 'q' || key == TB_KEY_ESC || key == TB_KEY_ENTER))
   {
@@ -477,9 +509,9 @@ static void handle_key(App *app, const struct tb_event *event)
   {
     app->view.searching = true;
   }
-  else if (ch == 's')
+  else if (ch == 's' && !app->view.detail_open)
   {
-    cycle_sort(app);
+    app->view.sorting = true;
   }
   else if (key == TB_KEY_ENTER)
   {

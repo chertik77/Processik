@@ -518,7 +518,27 @@ static void selects_the_next_process_when_one_exits(void)
   finish(&app);
 }
 
-static void cycles_the_sort_and_returns_to_the_top(void)
+static void sorts_by_the_chosen_column(void)
+{
+  const uint32_t keys[] = {'m', 'n', 'i', 'c'};
+  const SortKey expected[] = {SORT_MEMORY, SORT_NAME, SORT_PID, SORT_CPU};
+  App app;
+
+  start(&app);
+
+  for (int i = 0; i < 4; i++)
+  {
+    press(&app, 's');
+    TEST_ASSERT_TRUE(app.view.sorting);
+    press(&app, keys[i]);
+    TEST_ASSERT_FALSE(app.view.sorting);
+    TEST_ASSERT_EQUAL_INT(expected[i], app.view.sort_key);
+  }
+
+  finish(&app);
+}
+
+static void returns_to_the_top_after_sorting(void)
 {
   App app;
 
@@ -526,12 +546,65 @@ static void cycles_the_sort_and_returns_to_the_top(void)
   press(&app, 'G');
   app.view.scroll = 2;
   press(&app, 's');
-  TEST_ASSERT_EQUAL_INT(SORT_NAME, app.view.sort_key);
+  TEST_ASSERT_EQUAL_INT(WORLD_SIZE - 1, app.view.selected);
+  press(&app, 'm');
   TEST_ASSERT_EQUAL_INT(0, app.view.selected);
   TEST_ASSERT_EQUAL_INT(0, app.view.scroll);
+  TEST_ASSERT_EQUAL_INT(100, selected_pid(&app));
+  finish(&app);
+}
+
+static void closes_the_sort_choices_without_sorting(void)
+{
+  const uint32_t keys[] = {'s', 'q', 'x', 'j'};
+  App app;
+
+  start(&app);
+  press(&app, 'j');
+
+  for (int i = 0; i < 4; i++)
+  {
+    press(&app, 's');
+    press(&app, keys[i]);
+    TEST_ASSERT_FALSE(app.view.sorting);
+  }
+
   press(&app, 's');
+  press_key(&app, TB_KEY_ESC);
+  TEST_ASSERT_FALSE(app.view.sorting);
+  TEST_ASSERT_TRUE(app.running);
+  TEST_ASSERT_FALSE(app.view.dialog.open);
+  TEST_ASSERT_EQUAL_INT(SORT_PID, app.view.sort_key);
+  TEST_ASSERT_EQUAL_INT(1, app.view.selected);
   press(&app, 's');
-  TEST_ASSERT_EQUAL_INT(SORT_MEMORY, app.view.sort_key);
+  press_key(&app, TB_KEY_CTRL_C);
+  TEST_ASSERT_FALSE(app.running);
+  finish(&app);
+}
+
+static void keeps_details_open_instead_of_sorting(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'j');
+  press_key(&app, TB_KEY_ENTER);
+  press(&app, 's');
+  TEST_ASSERT_FALSE(app.view.sorting);
+  TEST_ASSERT_TRUE(app.view.detail_open);
+  TEST_ASSERT_EQUAL_INT(200, selected_pid(&app));
+  finish(&app);
+}
+
+static void sorts_while_loading(void)
+{
+  App app;
+
+  start_loading(&app);
+  press(&app, 's');
+  press(&app, 'n');
+  TEST_ASSERT_EQUAL_INT(SORT_NAME, app.view.sort_key);
+  sample_later(&app);
   TEST_ASSERT_EQUAL_INT(100, selected_pid(&app));
   finish(&app);
 }
@@ -919,7 +992,11 @@ int main(void)
   RUN_TEST(keeps_the_process_while_details_are_open);
   RUN_TEST(stays_in_the_list_when_processes_exit);
   RUN_TEST(selects_the_next_process_when_one_exits);
-  RUN_TEST(cycles_the_sort_and_returns_to_the_top);
+  RUN_TEST(sorts_by_the_chosen_column);
+  RUN_TEST(returns_to_the_top_after_sorting);
+  RUN_TEST(closes_the_sort_choices_without_sorting);
+  RUN_TEST(keeps_details_open_instead_of_sorting);
+  RUN_TEST(sorts_while_loading);
   RUN_TEST(pauses_and_resumes);
   RUN_TEST(explains_why_a_pause_failed);
   RUN_TEST(terminates_after_a_confirmation);

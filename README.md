@@ -125,7 +125,7 @@ Options:
 | `Home` `End` or `g` `G` | Jump to the first or last process        |
 | `Enter`                 | Show the selected process's details      |
 | `/`                     | Search by name or PID                    |
-| `s`                     | Cycle the sort: CPU, memory, PID, name   |
+| `s`                     | Choose the sort: CPU, memory, name, PID  |
 | `p`                     | Pause or resume the selected process     |
 | `x`                     | Terminate the selected process           |
 | `X`                     | Force kill the selected process          |

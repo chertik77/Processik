@@ -149,7 +149,9 @@ static void runs_in_a_real_terminal(void)
   TEST_ASSERT_TRUE(wait_for(terminal, "sampling"));
   TEST_ASSERT_TRUE(wait_for(terminal, "sorted by CPU"));
   press(terminal, "s");
-  TEST_ASSERT_TRUE(wait_for(terminal, "memory"));
+  TEST_ASSERT_TRUE(wait_for(terminal, "Sort by"));
+  press(terminal, "m");
+  TEST_ASSERT_TRUE(wait_for(terminal, "details"));
   press(terminal, "\r");
   TEST_ASSERT_TRUE(wait_for(terminal, "close"));
   press(terminal, "qq");
