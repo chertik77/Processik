@@ -23,7 +23,11 @@ BIN   = $(BUILD)/processik
 
 SRC = $(wildcard src/*.c src/ui/*.c)
 HDR = $(wildcard src/*.h src/platform/*.h src/ui/*.h)
-ALL = $(wildcard src/*.c src/platform/*.c src/ui/*.c) $(HDR)
+ALL = $(wildcard src/*.c src/platform/*.c src/ui/*.c) $(HDR) \
+      $(wildcard tests/*.[ch] tests/support/*.[ch])
+
+TEST_SRC     = $(wildcard tests/test_*.c)
+TEST_SUPPORT = tests/test.c $(wildcard tests/support/*.c)
 
 ifeq ($(UNAME),Darwin)
   SRC      += src/platform/darwin.c
@@ -33,11 +37,20 @@ endif
 ifeq ($(UNAME),Linux)
   SRC      += src/platform/linux.c
   CPPFLAGS += -D_DEFAULT_SOURCE
+  TEST_SRC := $(filter-out tests/test_darwin.c,$(TEST_SRC))
+  TEST_LIBS = -lm -lutil
 endif
 
 OBJ  = $(SRC:src/%.c=$(BUILD)/%.o)
-LINT = $(filter-out src/ui/termbox.c,$(SRC))
-DEP = $(OBJ:.o=.d)
+LINT = $(filter-out src/ui/termbox.c,$(SRC)) $(TEST_SRC) $(TEST_SUPPORT)
+
+LIB          = $(BUILD)/libprocessik.a
+TEST_LIB     = $(BUILD)/tests/libsupport.a
+TESTS        = $(TEST_SRC:tests/%.c=$(BUILD)/tests/%)
+TEST_OBJ     = $(TEST_SUPPORT:tests/%.c=$(BUILD)/tests/%.o)
+TEST_DEFINES = -DPROCESSIK_BIN=\"$(BIN)\"
+
+DEP = $(OBJ:.o=.d) $(TEST_OBJ:.o=.d) $(TESTS:=.d)
 
 PREFIX ?= /usr/local
 BINDIR  = $(DESTDIR)$(PREFIX)/bin
@@ -50,7 +63,8 @@ ifeq ($(shell command -v clang-tidy),)
   CLANG_TIDY = /opt/homebrew/opt/llvm/bin/clang-tidy
 endif
 
-TIDY_FLAGS = -std=c17 $(WARNINGS) $(CPPFLAGS) -D_FORTIFY_SOURCE=0
+TIDY_FLAGS = -std=c17 $(WARNINGS) $(CPPFLAGS) $(TEST_DEFINES) \
+             -D_FORTIFY_SOURCE=0
 
 # clang-tidy needs to be told where the macOS headers live
 ifeq ($(UNAME),Darwin)
@@ -66,15 +80,40 @@ $(BUILD)/%.o: src/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 
+$(LIB): $(filter-out $(BUILD)/main.o,$(OBJ))
+	@rm -f $@
+	$(AR) rcs $@ $^
+
+$(BUILD)/tests/%.o: tests/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(TEST_DEFINES) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
+
+$(TEST_LIB): $(TEST_OBJ)
+	@rm -f $@
+	$(AR) rcs $@ $^
+
+$(TESTS): %: %.o $(TEST_LIB) $(LIB)
+	$(CC) $(LDFLAGS) $^ $(TEST_LIBS) -o $@
+
 -include $(DEP)
 
 run: $(BIN)
 	./$(BIN)
 
+DEBUG_BUILD = BUILD=$(BUILD)/debug \
+	OPTFLAGS="-O0 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" \
+	LDFLAGS="-fsanitize=address,undefined"
+
 debug:
-	$(MAKE) BUILD=$(BUILD)/debug \
-		OPTFLAGS="-O0 -g -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer" \
-		LDFLAGS="-fsanitize=address,undefined"
+	$(MAKE) $(DEBUG_BUILD)
+
+test:
+	@$(MAKE) $(DEBUG_BUILD) run-tests
+
+run-tests: $(BIN) $(TESTS)
+	@failed=0; \
+	for test in $(TESTS); do $$test || failed=1; done; \
+	exit $$failed
 
 install: $(BIN)
 	install -d $(BINDIR)
@@ -95,4 +134,4 @@ check: lint $(BIN)
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all run debug install uninstall format lint check clean
+.PHONY: all run debug test run-tests install uninstall format lint check clean
