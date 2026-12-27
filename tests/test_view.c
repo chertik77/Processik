@@ -1,0 +1,464 @@
+#include <stdio.h>
+
+#include "support/terminal.h"
+#include "test.h"
+#include "ui/theme.h"
+#include "ui/view.h"
+
+#define WIDTH     100
+#define HEIGHT    30
+#define COUNT     8
+#define FIRST_ROW 12
+#define MEGABYTE  (1024ULL * 1024)
+
+static Process items[COUNT];
+static ProcessList processes = {items, COUNT};
+static int visible[COUNT];
+
+static void set_process(int index, const char *name, char state, double cpu)
+{
+  Process *process = &items[index];
+  Process empty = {0};
+
+  *process = empty;
+  process->pid = (index + 1) * 100;
+  process->state = state;
+  process->has_usage = true;
+  process->memory_bytes = (unsigned long long)(index + 1) * MEGABYTE;
+  process->has_cpu_percent = true;
+  process->cpu_percent = cpu;
+  snprintf(process->name, sizeof(process->name), "%s", name);
+}
+
+static ViewState make_state(void)
+{
+  ViewState state = {0};
+
+  set_process(0, "alpha", 'R', 90.0);
+  set_process(1, "bravo", 'T', 50.0);
+  set_process(2, "charlie", 'Z', 5.0);
+  set_process(3, "delta", 'D', 0.0);
+  set_process(4, "echo", 'I', 0.0);
+  set_process(5, "foxtrot", '?', 0.0);
+  set_process(6, "golf", 'S', 0.0);
+  set_process(7, "hotel", 't', 0.0);
+  items[7].has_usage = false;
+  items[7].has_cpu_percent = false;
+
+  for (int i = 0; i < COUNT; i++)
+  {
+    visible[i] = i;
+  }
+
+  state.processes = &processes;
+  state.visible = visible;
+  state.visible_count = COUNT;
+  state.system.cpu_count = 8;
+  state.system.memory_used_bytes = 6 * MEGABYTE;
+  state.system.memory_total_bytes = 8 * MEGABYTE;
+  state.cpu_history[0] = 20.0;
+  state.cpu_history[1] = 90.0;
+  state.history_count = 2;
+  return state;
+}
+
+static void expect_shown(const char *text)
+{
+  CHECK_CONTAINS(terminal_text(), text);
+}
+
+static void expect_hidden(const char *text)
+{
+  int x = 0;
+  int y = 0;
+
+  CHECK(!terminal_find(text, &x, &y));
+}
+
+static void draw(ViewState *state, int width, int height)
+{
+  terminal_close();
+  terminal_open(width, height);
+  view_draw(state);
+}
+
+static void shows_the_header_and_cards(void)
+{
+  ViewState state = make_state();
+
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("processik  8 cores");
+  expect_shown("live");
+  expect_shown("90.0%");
+  expect_shown("all cores");
+  expect_shown("6.0M");
+  expect_shown("of 8.0M \u00B7 75% used");
+  expect_shown("sorted by CPU");
+  expect_shown("1 running");
+  expect_shown("1 stopped");
+}
+
+static void colors_the_cpu_bar_by_load(void)
+{
+  ViewState state = make_state();
+
+  draw(&state, WIDTH, HEIGHT);
+  CHECK_INT(terminal_foreground(4, 6), THEME_RED);
+  state.cpu_history[1] = 60.0;
+  draw(&state, WIDTH, HEIGHT);
+  CHECK_INT(terminal_foreground(4, 6), THEME_YELLOW);
+  state.cpu_history[1] = 10.0;
+  draw(&state, WIDTH, HEIGHT);
+  CHECK_INT(terminal_foreground(4, 6), THEME_ACCENT);
+}
+
+static void shows_only_recent_history_in_a_narrow_card(void)
+{
+  ViewState state = make_state();
+
+  for (int i = 0; i < VIEW_HISTORY_SIZE; i++)
+  {
+    state.cpu_history[i] = i < VIEW_HISTORY_SIZE - 10 ? 0.0 : 100.0;
+  }
+
+  state.history_count = VIEW_HISTORY_SIZE;
+  draw(&state, 80, HEIGHT);
+  expect_shown("\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588");
+  expect_hidden("\u2581\u2588");
+}
+
+static void handles_missing_system_numbers(void)
+{
+  ViewState state = make_state();
+
+  state.history_count = 0;
+  state.system.memory_used_bytes = 0;
+  state.system.memory_total_bytes = 0;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("0.0%");
+  expect_shown("of 0B \u00B7 0% used");
+}
+
+static void shows_a_skeleton_while_loading(void)
+{
+  ViewState state = make_state();
+
+  state.loading = true;
+  state.frame = 3;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("sampling");
+  expect_shown("\u2584\u2584\u2584");
+  expect_hidden("alpha");
+  expect_hidden("sorted by");
+  expect_hidden("1 / 8");
+}
+
+static void shows_every_process_state(void)
+{
+  ViewState state = make_state();
+
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("alpha");
+  expect_shown("\u25CF running");
+  expect_shown("\u25CF stopped");
+  expect_shown("\u25CF zombie");
+  expect_shown("\u25CF waiting");
+  expect_shown("\u25CF idle");
+  expect_shown("\u25CF unknown");
+  expect_shown("\u25CF sleeping");
+  CHECK_INT(terminal_color_of("\u25CF running"), THEME_GREEN);
+  CHECK_INT(terminal_color_of("\u25CF stopped"), THEME_YELLOW);
+  CHECK_INT(terminal_color_of("\u25CF zombie"), THEME_RED);
+  CHECK_INT(terminal_color_of("\u25CF waiting"), THEME_BLUE);
+}
+
+static void shows_usage_or_a_dash(void)
+{
+  ViewState state = make_state();
+
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown(" 90.0%        1.0M");
+  expect_shown(" 50.0%        2.0M");
+  expect_shown("\u2014            \u2014");
+}
+
+static void marks_the_sorted_column(void)
+{
+  ViewState state = make_state();
+
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("CPU \u2193");
+  state.sort_key = SORT_MEMORY;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("\u2193 Memory");
+  expect_hidden("CPU \u2193");
+  state.sort_key = SORT_PID;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("\u2193 PID");
+  state.sort_key = SORT_NAME;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("Name \u2193");
+}
+
+static void highlights_the_selected_row(void)
+{
+  ViewState state = make_state();
+
+  state.selected = 1;
+  draw(&state, WIDTH, HEIGHT);
+  CHECK_INT(terminal_background(4, FIRST_ROW), THEME_BACKGROUND);
+  CHECK_INT(terminal_background(4, FIRST_ROW + 1), THEME_SELECTED);
+  expect_shown("2 / 8");
+}
+
+static void scrolls_to_the_selected_row(void)
+{
+  ViewState state = make_state();
+
+  state.selected = 6;
+  draw(&state, WIDTH, 17);
+  CHECK_INT(state.scroll, 4);
+  expect_shown("golf");
+  expect_hidden("alpha");
+  state.selected = 2;
+  draw(&state, WIDTH, 17);
+  CHECK_INT(state.scroll, 2);
+  expect_shown("charlie");
+  expect_hidden("golf");
+}
+
+static void hides_the_position_when_it_does_not_fit(void)
+{
+  ViewState state = make_state();
+
+  draw(&state, 80, HEIGHT);
+  expect_shown("quit");
+  expect_hidden("1 / 8");
+}
+
+static void shows_notices_by_kind(void)
+{
+  ViewState state = make_state();
+
+  snprintf(state.notice, sizeof(state.notice), "Paused alpha");
+  draw(&state, WIDTH, HEIGHT);
+  CHECK_INT(terminal_color_of("\u25CF Paused alpha"), THEME_GREEN);
+  state.notice_is_error = true;
+  draw(&state, WIDTH, HEIGHT);
+  CHECK_INT(terminal_color_of("\u25CF Paused alpha"), THEME_RED);
+}
+
+static void cuts_a_notice_that_is_too_long(void)
+{
+  ViewState state = make_state();
+
+  snprintf(state.notice, sizeof(state.notice), "%0*d", 150, 0);
+  draw(&state, 80, HEIGHT);
+  expect_shown("8 cores   \u25CF 000");
+  expect_shown("000   ");
+  expect_shown("live");
+}
+
+static void ignores_a_notice_without_readable_text(void)
+{
+  ViewState state = make_state();
+
+  snprintf(state.notice, sizeof(state.notice), "\xC3");
+  draw(&state, WIDTH, HEIGHT);
+  CHECK_INT(terminal_glyph(WIDTH - 14, 1), ' ');
+  expect_shown("live");
+}
+
+static void shows_the_filter_above_the_table(void)
+{
+  ViewState state = make_state();
+
+  snprintf(state.query, sizeof(state.query), "al");
+  state.visible_count = 1;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("/ al \u00B7 1 of 8");
+  expect_shown("alpha");
+  expect_hidden("bravo");
+}
+
+static void explains_an_empty_result(void)
+{
+  ViewState state = make_state();
+
+  snprintf(state.query, sizeof(state.query), "nothing");
+  state.visible_count = 0;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("No processes match \"nothing\"");
+  expect_hidden(" / 0");
+}
+
+static void shows_the_search_input(void)
+{
+  ViewState state = make_state();
+
+  state.searching = true;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("/ \u258F");
+  expect_shown("Search by name or PID");
+  expect_shown("8 matches");
+  expect_shown("esc  clear");
+  expect_hidden("quit");
+}
+
+static void blinks_the_search_caret(void)
+{
+  ViewState state = make_state();
+
+  snprintf(state.query, sizeof(state.query), "al");
+  state.searching = true;
+  state.visible_count = 1;
+  state.frame = 6;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("/ al ");
+  expect_shown("1 match ");
+  expect_hidden("/ al\u258F");
+  expect_hidden("Search by name or PID");
+}
+
+static void open_detail(ViewState *state, int selected)
+{
+  state->detail_open = true;
+  state->selected = selected;
+  snprintf(state->detail_user, sizeof(state->detail_user), "denys");
+  snprintf(state->detail_command, sizeof(state->detail_command),
+           "/usr/bin/alpha --serve");
+}
+
+static void shows_process_details_with_charts(void)
+{
+  ViewState state = make_state();
+
+  history_push(&items[0].history, 25.0, 3 * MEGABYTE);
+  history_push(&items[0].history, 75.0, 1 * MEGABYTE);
+  history_push(&items[0].history, 50.0, 2 * MEGABYTE);
+  items[0].thread_count = 4;
+  open_detail(&state, 0);
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("PID 100 \u00B7 user denys \u00B7 4 threads");
+  expect_shown("/usr/bin/alpha --serve");
+  expect_shown("avg 50.0% \u00B7 peak 75.0%");
+  expect_shown("50.0% ");
+  expect_shown("low 1.0M \u00B7 peak 3.0M");
+  expect_shown("last 4 s");
+  expect_shown("esc  close");
+  CHECK_INT(terminal_foreground(4, 1), THEME_OVERLAY);
+}
+
+static void scales_the_chart_above_one_core(void)
+{
+  ViewState state = make_state();
+
+  history_push(&items[0].history, 400.0, MEGABYTE);
+  history_push(&items[0].history, 200.0, MEGABYTE);
+  items[0].thread_count = 1;
+  open_detail(&state, 0);
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("1 thread ");
+  expect_shown("avg 300.0% \u00B7 peak 400.0%");
+}
+
+static void explains_missing_history(void)
+{
+  ViewState state = make_state();
+
+  open_detail(&state, 0);
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("Collecting the first samples...");
+  expect_hidden("sudo");
+  expect_hidden("thread");
+  open_detail(&state, 7);
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("No usage data for this process.");
+  expect_shown("Run with sudo");
+}
+
+static void skips_details_without_a_selection(void)
+{
+  ViewState state = make_state();
+
+  open_detail(&state, 0);
+  state.visible_count = 0;
+  draw(&state, WIDTH, HEIGHT);
+  expect_hidden("esc  close");
+}
+
+static void asks_for_confirmation(void)
+{
+  ViewState state = make_state();
+  ViewDialog dialog = {
+      .open = true,
+      .title = "Terminate this process?",
+      .message = "alpha (PID 100) will receive SIGTERM.",
+      .detail = "It gets a chance to save its work and exit.",
+      .confirm = "Terminate",
+  };
+
+  state.dialog = dialog;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown(dialog.title);
+  expect_shown(dialog.message);
+  expect_shown(dialog.detail);
+  expect_shown(" n Cancel ");
+  expect_shown(" y Terminate ");
+  CHECK_INT(terminal_foreground(4, 1), THEME_OVERLAY);
+}
+
+static void asks_for_a_larger_terminal(void)
+{
+  ViewState state = make_state();
+
+  draw(&state, 60, HEIGHT);
+  expect_shown("Enlarge the terminal to 80\u00D717");
+  expect_hidden("processik");
+  draw(&state, WIDTH, 10);
+  expect_shown("Enlarge the terminal to 80\u00D717");
+  draw(&state, 10, 5);
+  expect_shown("Enlarge th");
+}
+
+static void counts_the_rows_of_a_page(void)
+{
+  ViewState state = make_state();
+
+  draw(&state, WIDTH, HEIGHT);
+  CHECK_INT(view_page_size(), 16);
+  draw(&state, WIDTH, 10);
+  CHECK_INT(view_page_size(), 1);
+}
+
+int main(void)
+{
+  terminal_open(WIDTH, HEIGHT);
+  RUN(shows_the_header_and_cards);
+  RUN(colors_the_cpu_bar_by_load);
+  RUN(shows_only_recent_history_in_a_narrow_card);
+  RUN(handles_missing_system_numbers);
+  RUN(shows_a_skeleton_while_loading);
+  RUN(shows_every_process_state);
+  RUN(shows_usage_or_a_dash);
+  RUN(marks_the_sorted_column);
+  RUN(highlights_the_selected_row);
+  RUN(scrolls_to_the_selected_row);
+  RUN(hides_the_position_when_it_does_not_fit);
+  RUN(shows_notices_by_kind);
+  RUN(cuts_a_notice_that_is_too_long);
+  RUN(ignores_a_notice_without_readable_text);
+  RUN(shows_the_filter_above_the_table);
+  RUN(explains_an_empty_result);
+  RUN(shows_the_search_input);
+  RUN(blinks_the_search_caret);
+  RUN(shows_process_details_with_charts);
+  RUN(scales_the_chart_above_one_core);
+  RUN(explains_missing_history);
+  RUN(skips_details_without_a_selection);
+  RUN(asks_for_confirmation);
+  RUN(asks_for_a_larger_terminal);
+  RUN(counts_the_rows_of_a_page);
+  terminal_close();
+  return test_finish("view");
+}

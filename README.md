@@ -81,8 +81,9 @@ your machine and how much CPU and memory each process uses, on macOS and Linux.
 
 - **Built to Be Safe:**
   Compiled as strict C17 with an extensive warning set treated as errors,
-  linted with clang-tidy, and run under AddressSanitizer and
-  UndefinedBehaviorSanitizer in CI on every change.
+  linted with clang-tidy, and tested under AddressSanitizer and
+  UndefinedBehaviorSanitizer in CI on every change, with every line and
+  function covered.
 
 ## Getting Started
 
@@ -151,13 +152,22 @@ shows every process without extra permissions.
 | `make`         | Optimised build in `build/`                              |
 | `make run`     | Build and run                                            |
 | `make debug`   | Build with AddressSanitizer and UBSan in `build/debug/`  |
+| `make test`    | Run every test with the same sanitizers                  |
+| `make coverage` | Run every test and fail below 100% line coverage        |
 | `make format`  | Format the code with clang-format                        |
 | `make lint`    | Lint the code with clang-tidy                            |
-| `make check`   | Lint, build and verify formatting — what CI runs         |
+| `make check`   | Lint, build and verify formatting                        |
 | `make clean`   | Remove `build/`                                          |
 
 Formatting and linting use clang-format and clang-tidy 23
-(`brew install clang-format llvm` on macOS).
+(`brew install clang-format llvm` on macOS). Coverage uses clang's own tools
+and writes a browsable report to `build/coverage/html/index.html`.
+
+The tests need no framework: `tests/test.h` has a few `CHECK` macros, and
+each `tests/test_*.c` file is a small program. The interface is drawn by the
+real termbox2 on a pseudo-terminal and read back from the screen, and
+operating system failures come from small fakes, so the Linux code is tested
+on macOS too.
 
 ```
 src/
@@ -184,6 +194,10 @@ src/
     ├── draw.c       widgets: cards, progress bars, sparklines, badges
     ├── theme.h      colour palette
     └── termbox.c    builds the vendored termbox2 library
+tests/
+├── test.h           CHECK macros and the runner behind every test
+├── test_*.c         small test programs, one per module
+└── support/         pseudo-terminal, captured output, argument lists
 vendor/
 └── termbox2/        terminal library (MIT), github.com/termbox/termbox2
 ```

@@ -1,0 +1,9 @@
+InheritParentConfig: true
+
+Checks: >
+  -bugprone-suspicious-include,
+  -clang-analyzer-optin.core.EnumCastOutOfRange,
+  -clang-analyzer-optin.performance.Padding
+
+CheckOptions:
+  readability-identifier-naming.MacroDefinitionCase: aNy_CasE

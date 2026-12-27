@@ -56,6 +56,13 @@ jobs:
       - name: Lint, Build and Verify Formatting
         run: make check CC=${{ matrix.cc }}
 
+      - name: Test with Sanitizers
+        run: make test CC=${{ matrix.cc }}
+
+      - name: Require Full Coverage
+        if: runner.os == 'macOS'
+        run: make coverage
+
       - name: Run
         run: |
           ./build/processik
