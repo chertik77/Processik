@@ -157,7 +157,8 @@ int draw_text_width(const char *text)
 
   while (*text != '\0')
   {
-    int length = tb_utf8_char_length(*text);
+    uint32_t glyph = 0;
+    int length = tb_utf8_char_to_unicode(&glyph, text);
 
     if (length <= 0)
     {
