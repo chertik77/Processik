@@ -324,6 +324,21 @@ static void blinks_the_search_caret(void)
   expect_hidden("Search by name or PID");
 }
 
+static void shows_the_sort_choices(void)
+{
+  ViewState state = make_state();
+
+  state.sorting = true;
+  draw(&state, 80, HEIGHT);
+  expect_shown("Sort by");
+  expect_shown("c  CPU");
+  expect_shown("m  memory");
+  expect_shown("n  name");
+  expect_shown("i  PID");
+  expect_shown("esc  cancel");
+  expect_hidden("quit");
+}
+
 static void open_detail(ViewState *state, int selected)
 {
   state->detail_open = true;
@@ -447,6 +462,7 @@ int main(void)
   RUN_TEST(explains_an_empty_result);
   RUN_TEST(shows_the_search_input);
   RUN_TEST(blinks_the_search_caret);
+  RUN_TEST(shows_the_sort_choices);
   RUN_TEST(shows_process_details_with_charts);
   RUN_TEST(scales_the_chart_above_one_core);
   RUN_TEST(explains_missing_history);

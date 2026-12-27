@@ -486,6 +486,19 @@ static void draw_search_input(const ViewState *state, int width, int height)
   draw_key_hint(clear_x, y, "esc", "clear");
 }
 
+static void draw_sort_choices(int width, int y)
+{
+  int x = 2;
+  int cancel_x = width - 3 - draw_key_hint_width("esc", "cancel");
+
+  x += draw_text(x, y, 16, THEME_FOREGROUND, THEME_BACKGROUND, "Sort by") + 3;
+  x += draw_key_hint(x, y, "c", "CPU");
+  x += draw_key_hint(x, y, "m", "memory");
+  x += draw_key_hint(x, y, "n", "name");
+  draw_key_hint(x, y, "i", "PID");
+  draw_key_hint(cancel_x, y, "esc", "cancel");
+}
+
 static void draw_footer(const ViewState *state, int width, int height)
 {
   int y = height - 1;
@@ -494,6 +507,12 @@ static void draw_footer(const ViewState *state, int width, int height)
   if (state->searching)
   {
     draw_search_input(state, width, height);
+    return;
+  }
+
+  if (state->sorting)
+  {
+    draw_sort_choices(width, y);
     return;
   }
 

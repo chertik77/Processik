@@ -39,6 +39,7 @@ typedef struct ViewState
   ViewDialog dialog;
   bool detail_open;
   bool searching;
+  bool sorting;
   char query[SEARCH_QUERY_SIZE];
   pid_t detail_pid;
   char detail_user[32];
