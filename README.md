@@ -154,38 +154,6 @@ shows every process without extra permissions.
 | `make check`   | Lint, build and verify formatting                        |
 | `make clean`   | Remove `build/`                                          |
 
-```
-src/
-├── main.c           entry point
-├── cli.c            command-line options
-├── process.c        process model and CPU usage
-├── system.c         system-wide CPU usage
-├── sort.c           sorting by CPU, memory, PID or name
-├── control.c        pausing, resuming and ending processes with signals
-├── search.c         matching processes by name or PID
-├── history.c        ring buffer of recent CPU and memory samples
-├── command.c        joining a process's arguments into one line
-├── user.c           user names from user IDs
-├── format.c         human-readable sizes
-├── clock.c          monotonic time and sleeping
-├── platform/
-│   ├── platform.h   interface each operating system implements
-│   ├── darwin.c     macOS, via libproc and Mach
-│   └── linux.c      Linux, via /proc
-└── ui/
-    ├── app.c        event loop, sampling and key handling
-    ├── view.c       screen layout: header, cards, table, footer
-    ├── draw.c       widgets: cards, progress bars, sparklines, badges
-    ├── theme.h      colour palette
-    └── termbox.c    builds the vendored termbox2 library
-tests/
-├── test_*.c         small test programs, one per module
-└── support/         pseudo-terminal, captured output, child processes
-vendor/
-├── termbox2/        terminal library (MIT), github.com/termbox/termbox2
-└── unity/           test library (MIT), github.com/ThrowTheSwitch/Unity
-```
-
 ## Languages and Tools
 
 ![Languages and Tools](https://skills.syvixor.com/api/icons?i=c,apple,linux,llvm,bash,githubactions,vscode&perline=7)
