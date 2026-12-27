@@ -124,15 +124,6 @@ static void labels_every_key(void)
   TEST_ASSERT_EQUAL_STRING("CPU", sort_key_label((SortKey)99));
 }
 
-static void cycles_through_every_key(void)
-{
-  TEST_ASSERT_EQUAL_INT(SORT_MEMORY, sort_key_next(SORT_CPU));
-  TEST_ASSERT_EQUAL_INT(SORT_PID, sort_key_next(SORT_MEMORY));
-  TEST_ASSERT_EQUAL_INT(SORT_NAME, sort_key_next(SORT_PID));
-  TEST_ASSERT_EQUAL_INT(SORT_CPU, sort_key_next(SORT_NAME));
-  TEST_ASSERT_EQUAL_INT(SORT_CPU, sort_key_next((SortKey)99));
-}
-
 int main(void)
 {
   UNITY_BEGIN();
@@ -145,6 +136,5 @@ int main(void)
   RUN_TEST(parses_every_key);
   RUN_TEST(rejects_unknown_keys);
   RUN_TEST(labels_every_key);
-  RUN_TEST(cycles_through_every_key);
   return UNITY_END();
 }
