@@ -141,7 +141,7 @@ On macOS the kernel only reports CPU and memory for your own processes, so
 other users' processes show `—`. Run `sudo processik` to see everything. Linux
 shows every process without extra permissions.
 
-## Development
+## Make Commands
 
 | Command        | Description                                              |
 | -------------- | -------------------------------------------------------- |
