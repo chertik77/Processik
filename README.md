@@ -82,8 +82,7 @@ your machine and how much CPU and memory each process uses, on macOS and Linux.
 - **Built to Be Safe:**
   Compiled as strict C17 with an extensive warning set treated as errors,
   linted with clang-tidy, and tested under AddressSanitizer and
-  UndefinedBehaviorSanitizer in CI on every change, with every line and
-  function covered.
+  UndefinedBehaviorSanitizer in CI on every change.
 
 ## Getting Started
 
@@ -150,15 +149,13 @@ shows every process without extra permissions.
 | `make run`     | Build and run                                            |
 | `make debug`   | Build with AddressSanitizer and UBSan in `build/debug/`  |
 | `make test`    | Run every test with the same sanitizers                  |
-| `make coverage` | Run every test and fail below 100% line coverage        |
 | `make format`  | Format the code with clang-format                        |
 | `make lint`    | Lint the code with clang-tidy                            |
 | `make check`   | Lint, build and verify formatting                        |
 | `make clean`   | Remove `build/`                                          |
 
 Formatting and linting use clang-format and clang-tidy 23
-(`brew install clang-format llvm` on macOS). Coverage uses clang's own tools
-and writes a browsable report to `build/coverage/html/index.html`.
+(`brew install clang-format llvm` on macOS).
 
 The tests use [Unity](https://github.com/ThrowTheSwitch/Unity), which is
 included, so there is nothing to install. Each `tests/test_*.c` file is a small
