@@ -115,7 +115,7 @@ interactive view.
 Options:
   -s, --sort KEY  Sort by cpu (default), memory, pid or name
   -h, --help      Show this help and exit
-  -V, --version   Show the version and exit
+  -v, --version   Show the version and exit
 ```
 
 | Key                     | Action                                   |

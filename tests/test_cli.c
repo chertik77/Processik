@@ -41,7 +41,7 @@ static void reads_short_options(void)
   TEST_ASSERT_EQUAL_INT(CLI_RUN, parse("processik -s memory", &options));
   TEST_ASSERT_EQUAL_INT(SORT_MEMORY, options.sort_key);
   TEST_ASSERT_EQUAL_INT(CLI_HELP, parse("processik -h", &options));
-  TEST_ASSERT_EQUAL_INT(CLI_VERSION, parse("processik -V", &options));
+  TEST_ASSERT_EQUAL_INT(CLI_VERSION, parse("processik -v", &options));
 }
 
 static void reads_long_options(void)
@@ -60,6 +60,7 @@ static void rejects_bad_usage(void)
   expect_error("processik --sort", "sort");
   expect_error("processik --bogus", "bogus");
   expect_error("processik --once", "once");
+  expect_error("processik -V", "V");
   expect_error("processik extra", "unexpected argument 'extra'");
 }
 

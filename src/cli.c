@@ -9,7 +9,7 @@
 
 static const struct option long_options[] = {
     {"help", no_argument, NULL, 'h'},
-    {"version", no_argument, NULL, 'V'},
+    {"version", no_argument, NULL, 'v'},
     {"sort", required_argument, NULL, 's'},
     {NULL, 0, NULL, 0},
 };
@@ -18,7 +18,7 @@ CliAction cli_parse(int argc, char **argv, CliOptions *options)
 {
   options->sort_key = SORT_CPU;
 
-  int option = getopt_long(argc, argv, "hVs:", long_options, NULL);
+  int option = getopt_long(argc, argv, "hvs:", long_options, NULL);
 
   while (option != -1)
   {
@@ -26,7 +26,7 @@ CliAction cli_parse(int argc, char **argv, CliOptions *options)
     {
       case 'h':
         return CLI_HELP;
-      case 'V':
+      case 'v':
         return CLI_VERSION;
       case 's':
         if (!sort_key_parse(optarg, &options->sort_key))
@@ -39,7 +39,7 @@ CliAction cli_parse(int argc, char **argv, CliOptions *options)
         return CLI_ERROR;
     }
 
-    option = getopt_long(argc, argv, "hVs:", long_options, NULL);
+    option = getopt_long(argc, argv, "hvs:", long_options, NULL);
   }
 
   if (optind < argc)
@@ -61,7 +61,7 @@ void cli_print_help(FILE *stream)
         "Options:\n"
         "  -s, --sort KEY  Sort by cpu (default), memory, pid or name\n"
         "  -h, --help      Show this help and exit\n"
-        "  -V, --version   Show the version and exit\n",
+        "  -v, --version   Show the version and exit\n",
         stream);
 }
 
