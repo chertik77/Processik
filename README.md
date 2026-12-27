@@ -118,12 +118,6 @@ Options:
   -V, --version   Show the version and exit
 ```
 
-```sh
-processik                 # busiest processes first
-processik --sort memory   # start sorted by memory
-processik -s name         # start in alphabetical order
-```
-
 | Key                     | Action                                   |
 | ----------------------- | ---------------------------------------- |
 | `↑` `↓` or `j` `k`      | Move the selection                       |
@@ -143,16 +137,16 @@ shows every process without extra permissions.
 
 ## Make Commands
 
-| Command        | Description                                              |
-| -------------- | -------------------------------------------------------- |
-| `make`         | Optimised build in `build/`                              |
-| `make run`     | Build and run                                            |
-| `make debug`   | Build with AddressSanitizer and UBSan in `build/debug/`  |
-| `make test`    | Run every test with the same sanitizers                  |
-| `make format`  | Format the code with clang-format                        |
-| `make lint`    | Lint the code with clang-tidy                            |
-| `make check`   | Lint, build and verify formatting                        |
-| `make clean`   | Remove `build/`                                          |
+| Command       | Description                                             |
+| ------------- | ------------------------------------------------------- |
+| `make`        | Optimised build in `build/`                             |
+| `make run`    | Build and run                                           |
+| `make debug`  | Build with AddressSanitizer and UBSan in `build/debug/` |
+| `make test`   | Run every test with the same sanitizers                 |
+| `make format` | Format the code with clang-format                       |
+| `make lint`   | Lint the code with clang-tidy                           |
+| `make check`  | Lint, build and verify formatting                       |
+| `make clean`  | Remove `build/`                                         |
 
 ## Languages and Tools
 
