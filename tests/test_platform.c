@@ -1,23 +1,38 @@
 #include <signal.h>
+#include <stdbool.h>
 #include <string.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#include <unity.h>
 
 #include "command.h"
 #include "platform/platform.h"
-#include "test.h"
+#include "support/assertions.h"
+#include "support/child.h"
 
-static bool find_process(pid_t pid, Process *found)
+static pid_t pid;
+
+void setUp(void)
+{
+  pid = child_start();
+}
+
+void tearDown(void)
+{
+  child_end();
+}
+
+static bool find_process(pid_t wanted, Process *found)
 {
   ProcessList list = {NULL, 0};
   bool exists = false;
 
-  CHECK_INT(platform_list_processes(&list), 0);
+  TEST_ASSERT_EQUAL_INT(0, platform_list_processes(&list));
 
   for (int i = 0; i < list.count; i++)
   {
-    if (list.items[i].pid == pid)
+    if (list.items[i].pid == wanted)
     {
       *found = list.items[i];
       exists = true;
@@ -41,73 +56,68 @@ static void describes_the_current_process(void)
 
   use_some_cpu();
 
-  CHECK(find_process(getpid(), &self));
-  CHECK_TEXT(self.name, "test_platform");
-  CHECK(self.has_uid);
-  CHECK_INT(self.uid, getuid());
-  CHECK(self.has_usage);
-  CHECK(self.cpu_time_ns > 0);
-  CHECK(self.memory_bytes > 0);
-  CHECK(self.thread_count >= 1);
-  CHECK_INT(self.state, 'R');
+  TEST_ASSERT_TRUE(find_process(getpid(), &self));
+  TEST_ASSERT_EQUAL_STRING("test_platform", self.name);
+  TEST_ASSERT_TRUE(self.has_uid);
+  TEST_ASSERT_EQUAL_INT(getuid(), self.uid);
+  TEST_ASSERT_TRUE(self.has_usage);
+  TEST_ASSERT_GREATER_THAN_UINT64(0, self.cpu_time_ns);
+  TEST_ASSERT_GREATER_THAN_UINT64(0, self.memory_bytes);
+  TEST_ASSERT_GREATER_OR_EQUAL(1, self.thread_count);
+  TEST_ASSERT_EQUAL_CHAR('R', self.state);
 }
 
 static void sees_a_paused_process(void)
 {
-  Process child = {0};
+  Process paused = {0};
   int status = 0;
-  pid_t pid = fork();
 
-  if (pid == 0)
-  {
-    while (true)
-    {
-      pause();
-    }
-  }
-
-  CHECK_INT(kill(pid, SIGSTOP), 0);
-  CHECK_INT(waitpid(pid, &status, WUNTRACED), pid);
-  CHECK(find_process(pid, &child));
-  CHECK_INT(child.state, 'T');
-  CHECK_INT(kill(pid, SIGKILL), 0);
-  CHECK_INT(waitpid(pid, &status, 0), pid);
-  CHECK(!find_process(pid, &child));
+  TEST_ASSERT_EQUAL_INT(0, kill(pid, SIGSTOP));
+  TEST_ASSERT_EQUAL_INT(pid, waitpid(pid, &status, WUNTRACED));
+  TEST_ASSERT_TRUE(find_process(pid, &paused));
+  TEST_ASSERT_EQUAL_CHAR('T', paused.state);
+  TEST_ASSERT_EQUAL_INT(0, kill(pid, SIGKILL));
+  TEST_ASSERT_EQUAL_INT(pid, waitpid(pid, &status, 0));
+  TEST_ASSERT_FALSE(find_process(pid, &paused));
 }
 
 static void reads_system_wide_usage(void)
 {
   SystemStats stats = {0};
 
-  CHECK_INT(platform_read_system(&stats), 0);
-  CHECK(stats.cpu_count >= 1);
-  CHECK(stats.cpu_total_ticks > stats.cpu_busy_ticks);
-  CHECK(stats.memory_used_bytes > 0);
-  CHECK(stats.memory_total_bytes > stats.memory_used_bytes);
+  TEST_ASSERT_EQUAL_INT(0, platform_read_system(&stats));
+  TEST_ASSERT_GREATER_OR_EQUAL(1, stats.cpu_count);
+  TEST_ASSERT_GREATER_THAN_UINT64(stats.cpu_busy_ticks, stats.cpu_total_ticks);
+  TEST_ASSERT_GREATER_THAN_UINT64(0, stats.memory_used_bytes);
+  TEST_ASSERT_GREATER_THAN_UINT64(stats.memory_used_bytes,
+                                  stats.memory_total_bytes);
 }
 
 static void reads_the_command_of_a_process(void)
 {
   char command[COMMAND_SIZE] = "";
 
-  CHECK_INT(platform_read_command(getpid(), command, sizeof(command)), 0);
-  CHECK_CONTAINS(command, "tests/test_platform");
+  TEST_ASSERT_EQUAL_INT(
+      0, platform_read_command(getpid(), command, sizeof(command)));
+  ASSERT_CONTAINS("tests/test_platform", command);
 }
 
 static void reports_a_missing_process(void)
 {
   char command[COMMAND_SIZE] = "";
 
-  CHECK_INT(platform_read_command(-1, command, sizeof(command)), -1);
+  TEST_ASSERT_EQUAL_INT(-1,
+                        platform_read_command(-1, command, sizeof(command)));
 }
 
 int main(void)
 {
-  CHECK_INT(platform_init(), 0);
-  RUN(describes_the_current_process);
-  RUN(sees_a_paused_process);
-  RUN(reads_system_wide_usage);
-  RUN(reads_the_command_of_a_process);
-  RUN(reports_a_missing_process);
-  return test_finish("platform");
+  UNITY_BEGIN();
+  TEST_ASSERT_EQUAL_INT(0, platform_init());
+  RUN_TEST(describes_the_current_process);
+  RUN_TEST(sees_a_paused_process);
+  RUN_TEST(reads_system_wide_usage);
+  RUN_TEST(reads_the_command_of_a_process);
+  RUN_TEST(reports_a_missing_process);
+  return UNITY_END();
 }

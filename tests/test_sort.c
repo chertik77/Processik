@@ -1,5 +1,7 @@
+#include <stdbool.h>
+#include <unity.h>
+
 #include "sort.h"
-#include "test.h"
 
 #define COUNT 6
 
@@ -40,7 +42,7 @@ static void expect_order(SortKey key, const pid_t *expected)
 
   for (int i = 0; i < COUNT; i++)
   {
-    CHECK_INT(items[i].pid, expected[i]);
+    TEST_ASSERT_EQUAL_INT(expected[i], items[i].pid);
   }
 }
 
@@ -85,63 +87,64 @@ static void accepts_equal_pids(void)
   ProcessList list = {items, 2};
 
   process_list_sort(&list, SORT_PID);
-  CHECK_INT(items[0].pid, 7);
-  CHECK_INT(items[1].pid, 7);
+  TEST_ASSERT_EQUAL_INT(7, items[0].pid);
+  TEST_ASSERT_EQUAL_INT(7, items[1].pid);
 }
 
 static void parses_every_key(void)
 {
   SortKey key = SORT_PID;
 
-  CHECK(sort_key_parse("cpu", &key));
-  CHECK_INT(key, SORT_CPU);
-  CHECK(sort_key_parse("memory", &key));
-  CHECK_INT(key, SORT_MEMORY);
-  CHECK(sort_key_parse("pid", &key));
-  CHECK_INT(key, SORT_PID);
-  CHECK(sort_key_parse("name", &key));
-  CHECK_INT(key, SORT_NAME);
+  TEST_ASSERT_TRUE(sort_key_parse("cpu", &key));
+  TEST_ASSERT_EQUAL_INT(SORT_CPU, key);
+  TEST_ASSERT_TRUE(sort_key_parse("memory", &key));
+  TEST_ASSERT_EQUAL_INT(SORT_MEMORY, key);
+  TEST_ASSERT_TRUE(sort_key_parse("pid", &key));
+  TEST_ASSERT_EQUAL_INT(SORT_PID, key);
+  TEST_ASSERT_TRUE(sort_key_parse("name", &key));
+  TEST_ASSERT_EQUAL_INT(SORT_NAME, key);
 }
 
 static void rejects_unknown_keys(void)
 {
   SortKey key = SORT_NAME;
 
-  CHECK(!sort_key_parse("size", &key));
-  CHECK(!sort_key_parse("CPU", &key));
-  CHECK(!sort_key_parse("", &key));
-  CHECK_INT(key, SORT_NAME);
+  TEST_ASSERT_FALSE(sort_key_parse("size", &key));
+  TEST_ASSERT_FALSE(sort_key_parse("CPU", &key));
+  TEST_ASSERT_FALSE(sort_key_parse("", &key));
+  TEST_ASSERT_EQUAL_INT(SORT_NAME, key);
 }
 
 static void labels_every_key(void)
 {
-  CHECK_TEXT(sort_key_label(SORT_CPU), "CPU");
-  CHECK_TEXT(sort_key_label(SORT_MEMORY), "memory");
-  CHECK_TEXT(sort_key_label(SORT_PID), "PID");
-  CHECK_TEXT(sort_key_label(SORT_NAME), "name");
-  CHECK_TEXT(sort_key_label((SortKey)99), "CPU");
+  TEST_ASSERT_EQUAL_STRING("CPU", sort_key_label(SORT_CPU));
+  TEST_ASSERT_EQUAL_STRING("memory", sort_key_label(SORT_MEMORY));
+  TEST_ASSERT_EQUAL_STRING("PID", sort_key_label(SORT_PID));
+  TEST_ASSERT_EQUAL_STRING("name", sort_key_label(SORT_NAME));
+  TEST_ASSERT_EQUAL_STRING("CPU", sort_key_label((SortKey)99));
 }
 
 static void cycles_through_every_key(void)
 {
-  CHECK_INT(sort_key_next(SORT_CPU), SORT_MEMORY);
-  CHECK_INT(sort_key_next(SORT_MEMORY), SORT_PID);
-  CHECK_INT(sort_key_next(SORT_PID), SORT_NAME);
-  CHECK_INT(sort_key_next(SORT_NAME), SORT_CPU);
-  CHECK_INT(sort_key_next((SortKey)99), SORT_CPU);
+  TEST_ASSERT_EQUAL_INT(SORT_MEMORY, sort_key_next(SORT_CPU));
+  TEST_ASSERT_EQUAL_INT(SORT_PID, sort_key_next(SORT_MEMORY));
+  TEST_ASSERT_EQUAL_INT(SORT_NAME, sort_key_next(SORT_PID));
+  TEST_ASSERT_EQUAL_INT(SORT_CPU, sort_key_next(SORT_NAME));
+  TEST_ASSERT_EQUAL_INT(SORT_CPU, sort_key_next((SortKey)99));
 }
 
 int main(void)
 {
-  RUN(sorts_by_cpu_with_unknown_last);
-  RUN(sorts_by_memory_with_unknown_last);
-  RUN(sorts_by_pid);
-  RUN(sorts_by_name_ignoring_case);
-  RUN(falls_back_to_cpu_for_an_unknown_key);
-  RUN(accepts_equal_pids);
-  RUN(parses_every_key);
-  RUN(rejects_unknown_keys);
-  RUN(labels_every_key);
-  RUN(cycles_through_every_key);
-  return test_finish("sort");
+  UNITY_BEGIN();
+  RUN_TEST(sorts_by_cpu_with_unknown_last);
+  RUN_TEST(sorts_by_memory_with_unknown_last);
+  RUN_TEST(sorts_by_pid);
+  RUN_TEST(sorts_by_name_ignoring_case);
+  RUN_TEST(falls_back_to_cpu_for_an_unknown_key);
+  RUN_TEST(accepts_equal_pids);
+  RUN_TEST(parses_every_key);
+  RUN_TEST(rejects_unknown_keys);
+  RUN_TEST(labels_every_key);
+  RUN_TEST(cycles_through_every_key);
+  return UNITY_END();
 }

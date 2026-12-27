@@ -7,3 +7,5 @@ Checks: >
 
 CheckOptions:
   readability-identifier-naming.MacroDefinitionCase: aNy_CasE
+  readability-identifier-naming.FunctionIgnoredRegexp: "setUp|tearDown"
+  readability-function-cognitive-complexity.IgnoreMacros: true

@@ -163,11 +163,11 @@ Formatting and linting use clang-format and clang-tidy 23
 (`brew install clang-format llvm` on macOS). Coverage uses clang's own tools
 and writes a browsable report to `build/coverage/html/index.html`.
 
-The tests need no framework: `tests/test.h` has a few `CHECK` macros, and
-each `tests/test_*.c` file is a small program. The interface is drawn by the
-real termbox2 on a pseudo-terminal and read back from the screen, and
-operating system failures come from small fakes, so the Linux code is tested
-on macOS too.
+The tests use [Unity](https://github.com/ThrowTheSwitch/Unity), which is
+included, so there is nothing to install. Each `tests/test_*.c` file is a small
+program. The interface is drawn by the real termbox2 on a pseudo-terminal and
+read back from the screen, and operating system failures come from small fakes,
+so the Linux code is tested on macOS too.
 
 ```
 src/
@@ -195,11 +195,11 @@ src/
     ├── theme.h      colour palette
     └── termbox.c    builds the vendored termbox2 library
 tests/
-├── test.h           CHECK macros and the runner behind every test
 ├── test_*.c         small test programs, one per module
-└── support/         pseudo-terminal, captured output, argument lists
+└── support/         pseudo-terminal, captured output, child processes
 vendor/
-└── termbox2/        terminal library (MIT), github.com/termbox/termbox2
+├── termbox2/        terminal library (MIT), github.com/termbox/termbox2
+└── unity/           test library (MIT), github.com/ThrowTheSwitch/Unity
 ```
 
 ## Languages and Tools

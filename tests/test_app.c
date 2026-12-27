@@ -1,10 +1,12 @@
 #include <errno.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <termbox2.h>
+#include <unity.h>
 
-#include "test.h"
+#include "support/assertions.h"
 
 static bool realloc_fails;
 
@@ -294,13 +296,13 @@ static void loads_until_the_second_sample(void)
   App app;
 
   start_loading(&app);
-  CHECK(app.view.loading);
-  CHECK_INT(selected_pid(&app), -1);
+  TEST_ASSERT_TRUE(app.view.loading);
+  TEST_ASSERT_EQUAL_INT(-1, selected_pid(&app));
   sample_later(&app);
-  CHECK(!app.view.loading);
-  CHECK_INT(selected_pid(&app), 100);
-  CHECK_INT(app.view.history_count, 1);
-  CHECK_NUMBER(app.view.cpu_history[0], 25.0);
+  TEST_ASSERT_FALSE(app.view.loading);
+  TEST_ASSERT_EQUAL_INT(100, selected_pid(&app));
+  TEST_ASSERT_EQUAL_INT(1, app.view.history_count);
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 25.0, app.view.cpu_history[0]);
   finish(&app);
 }
 
@@ -313,10 +315,10 @@ static void ignores_actions_while_loading(void)
   press(&app, 'p');
   press(&app, 'x');
   press_key(&app, TB_KEY_ENTER);
-  CHECK(!app.view.searching);
-  CHECK(!app.view.dialog.open);
-  CHECK(!app.view.detail_open);
-  CHECK_INT(sent_pid, 0);
+  TEST_ASSERT_FALSE(app.view.searching);
+  TEST_ASSERT_FALSE(app.view.dialog.open);
+  TEST_ASSERT_FALSE(app.view.detail_open);
+  TEST_ASSERT_EQUAL_INT(0, sent_pid);
   finish(&app);
 }
 
@@ -327,12 +329,12 @@ static void keeps_the_last_list_when_sampling_fails(void)
   start(&app);
   list_fails = true;
   sample_later(&app);
-  CHECK_INT(app.processes.count, WORLD_SIZE);
+  TEST_ASSERT_EQUAL_INT(WORLD_SIZE, app.processes.count);
   list_fails = false;
   system_fails = true;
   sample_later(&app);
-  CHECK_INT(app.processes.count, WORLD_SIZE);
-  CHECK_INT(app.view.history_count, 1);
+  TEST_ASSERT_EQUAL_INT(WORLD_SIZE, app.processes.count);
+  TEST_ASSERT_EQUAL_INT(1, app.view.history_count);
   finish(&app);
 }
 
@@ -344,8 +346,8 @@ static void shows_nothing_when_memory_runs_out(void)
   realloc_fails = true;
   memset(&app, 0, sizeof(app));
   sample(&app);
-  CHECK_INT(app.view.visible_count, 0);
-  CHECK_INT(selected_pid(&app), -1);
+  TEST_ASSERT_EQUAL_INT(0, app.view.visible_count);
+  TEST_ASSERT_EQUAL_INT(-1, selected_pid(&app));
   finish(&app);
 }
 
@@ -360,10 +362,10 @@ static void drops_the_oldest_cpu_history(void)
     push_history(&app.view, i);
   }
 
-  CHECK_INT(app.view.history_count, VIEW_HISTORY_SIZE);
-  CHECK_NUMBER(app.view.cpu_history[0], 0.0);
-  CHECK_NUMBER(app.view.cpu_history[VIEW_HISTORY_SIZE - 1],
-               VIEW_HISTORY_SIZE - 1);
+  TEST_ASSERT_EQUAL_INT(VIEW_HISTORY_SIZE, app.view.history_count);
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 0.0, app.view.cpu_history[0]);
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, VIEW_HISTORY_SIZE - 1,
+                            app.view.cpu_history[VIEW_HISTORY_SIZE - 1]);
   finish(&app);
 }
 
@@ -374,26 +376,26 @@ static void moves_the_selection(void)
   start(&app);
   press(&app, 'j');
   press_key(&app, TB_KEY_ARROW_DOWN);
-  CHECK_INT(app.view.selected, 2);
+  TEST_ASSERT_EQUAL_INT(2, app.view.selected);
   press(&app, 'k');
   press_key(&app, TB_KEY_ARROW_UP);
-  CHECK_INT(app.view.selected, 0);
+  TEST_ASSERT_EQUAL_INT(0, app.view.selected);
   press_key(&app, TB_KEY_ARROW_UP);
-  CHECK_INT(app.view.selected, 0);
+  TEST_ASSERT_EQUAL_INT(0, app.view.selected);
   press_key(&app, TB_KEY_PGDN);
-  CHECK_INT(app.view.selected, PAGE_SIZE);
+  TEST_ASSERT_EQUAL_INT(PAGE_SIZE, app.view.selected);
   press_key(&app, TB_KEY_PGDN);
-  CHECK_INT(app.view.selected, WORLD_SIZE - 1);
+  TEST_ASSERT_EQUAL_INT(WORLD_SIZE - 1, app.view.selected);
   press_key(&app, TB_KEY_PGUP);
-  CHECK_INT(app.view.selected, WORLD_SIZE - 1 - PAGE_SIZE);
+  TEST_ASSERT_EQUAL_INT(WORLD_SIZE - 1 - PAGE_SIZE, app.view.selected);
   press(&app, 'G');
-  CHECK_INT(app.view.selected, WORLD_SIZE - 1);
+  TEST_ASSERT_EQUAL_INT(WORLD_SIZE - 1, app.view.selected);
   press(&app, 'g');
-  CHECK_INT(app.view.selected, 0);
+  TEST_ASSERT_EQUAL_INT(0, app.view.selected);
   press_key(&app, TB_KEY_END);
-  CHECK_INT(app.view.selected, WORLD_SIZE - 1);
+  TEST_ASSERT_EQUAL_INT(WORLD_SIZE - 1, app.view.selected);
   press_key(&app, TB_KEY_HOME);
-  CHECK_INT(app.view.selected, 0);
+  TEST_ASSERT_EQUAL_INT(0, app.view.selected);
   finish(&app);
 }
 
@@ -404,11 +406,11 @@ static void follows_the_selected_process(void)
   start(&app);
   press(&app, 'j');
   press(&app, 'j');
-  CHECK_INT(selected_pid(&app), 300);
+  TEST_ASSERT_EQUAL_INT(300, selected_pid(&app));
   world[0].pid = 900;
   sample_later(&app);
-  CHECK_INT(selected_pid(&app), 300);
-  CHECK_INT(app.view.selected, 1);
+  TEST_ASSERT_EQUAL_INT(300, selected_pid(&app));
+  TEST_ASSERT_EQUAL_INT(1, app.view.selected);
   finish(&app);
 }
 
@@ -420,12 +422,12 @@ static void stays_in_the_list_when_processes_exit(void)
   press(&app, 'G');
   world_count = 2;
   sample_later(&app);
-  CHECK_INT(app.view.selected, 1);
-  CHECK_INT(selected_pid(&app), 200);
+  TEST_ASSERT_EQUAL_INT(1, app.view.selected);
+  TEST_ASSERT_EQUAL_INT(200, selected_pid(&app));
   world_count = 0;
   sample_later(&app);
-  CHECK_INT(app.view.selected, 0);
-  CHECK_INT(selected_pid(&app), -1);
+  TEST_ASSERT_EQUAL_INT(0, app.view.selected);
+  TEST_ASSERT_EQUAL_INT(-1, selected_pid(&app));
   finish(&app);
 }
 
@@ -437,8 +439,8 @@ static void selects_the_next_process_when_one_exits(void)
   press(&app, 'j');
   world[1].pid = 900;
   sample_later(&app);
-  CHECK_INT(app.view.selected, 1);
-  CHECK_INT(selected_pid(&app), 300);
+  TEST_ASSERT_EQUAL_INT(1, app.view.selected);
+  TEST_ASSERT_EQUAL_INT(300, selected_pid(&app));
   finish(&app);
 }
 
@@ -450,13 +452,13 @@ static void cycles_the_sort_and_returns_to_the_top(void)
   press(&app, 'G');
   app.view.scroll = 2;
   press(&app, 's');
-  CHECK_INT(app.view.sort_key, SORT_NAME);
-  CHECK_INT(app.view.selected, 0);
-  CHECK_INT(app.view.scroll, 0);
+  TEST_ASSERT_EQUAL_INT(SORT_NAME, app.view.sort_key);
+  TEST_ASSERT_EQUAL_INT(0, app.view.selected);
+  TEST_ASSERT_EQUAL_INT(0, app.view.scroll);
   press(&app, 's');
   press(&app, 's');
-  CHECK_INT(app.view.sort_key, SORT_MEMORY);
-  CHECK_INT(selected_pid(&app), 100);
+  TEST_ASSERT_EQUAL_INT(SORT_MEMORY, app.view.sort_key);
+  TEST_ASSERT_EQUAL_INT(100, selected_pid(&app));
   finish(&app);
 }
 
@@ -467,13 +469,13 @@ static void pauses_and_resumes(void)
   start(&app);
   press(&app, 'j');
   press(&app, 'p');
-  CHECK_INT(sent_pid, 200);
-  CHECK_INT(sent_action, CONTROL_PAUSE);
-  CHECK_TEXT(app.view.notice, "Paused bravo (PID 200)");
-  CHECK(!app.view.notice_is_error);
+  TEST_ASSERT_EQUAL_INT(200, sent_pid);
+  TEST_ASSERT_EQUAL_INT(CONTROL_PAUSE, sent_action);
+  TEST_ASSERT_EQUAL_STRING("Paused bravo (PID 200)", app.view.notice);
+  TEST_ASSERT_FALSE(app.view.notice_is_error);
   press(&app, 'p');
-  CHECK_INT(sent_action, CONTROL_RESUME);
-  CHECK_TEXT(app.view.notice, "Resumed bravo (PID 200)");
+  TEST_ASSERT_EQUAL_INT(CONTROL_RESUME, sent_action);
+  TEST_ASSERT_EQUAL_STRING("Resumed bravo (PID 200)", app.view.notice);
   finish(&app);
 }
 
@@ -484,13 +486,14 @@ static void explains_why_a_pause_failed(void)
   start(&app);
   send_result = CONTROL_PROTECTED;
   press(&app, 'p');
-  CHECK_TEXT(app.view.notice, "Can't pause alpha: protected process");
-  CHECK(app.view.notice_is_error);
+  TEST_ASSERT_EQUAL_STRING("Can't pause alpha: protected process",
+                           app.view.notice);
+  TEST_ASSERT_TRUE(app.view.notice_is_error);
   send_result = EPERM;
   app.processes.items[0].state = 'T';
   press(&app, 'p');
-  CHECK_CONTAINS(app.view.notice, "Can't resume alpha: ");
-  CHECK_CONTAINS(app.view.notice, strerror(EPERM));
+  ASSERT_CONTAINS("Can't resume alpha: ", app.view.notice);
+  ASSERT_CONTAINS(strerror(EPERM), app.view.notice);
   finish(&app);
 }
 
@@ -501,17 +504,18 @@ static void terminates_after_a_confirmation(void)
   start(&app);
   press(&app, 'j');
   press(&app, 'x');
-  CHECK(app.view.dialog.open);
-  CHECK_TEXT(app.view.dialog.title, "Terminate this process?");
-  CHECK_TEXT(app.view.dialog.message, "bravo (PID 200) will receive SIGTERM.");
-  CHECK_TEXT(app.view.dialog.confirm, "Terminate");
-  CHECK_INT(sent_pid, 0);
+  TEST_ASSERT_TRUE(app.view.dialog.open);
+  TEST_ASSERT_EQUAL_STRING("Terminate this process?", app.view.dialog.title);
+  TEST_ASSERT_EQUAL_STRING("bravo (PID 200) will receive SIGTERM.",
+                           app.view.dialog.message);
+  TEST_ASSERT_EQUAL_STRING("Terminate", app.view.dialog.confirm);
+  TEST_ASSERT_EQUAL_INT(0, sent_pid);
   press(&app, 'y');
-  CHECK(!app.view.dialog.open);
-  CHECK_INT(sent_pid, 200);
-  CHECK_INT(sent_action, CONTROL_TERMINATE);
-  CHECK_TEXT(app.view.notice, "Sent SIGTERM to bravo (PID 200)");
-  CHECK_INT(app.next_sample_at, now_ns + AFTER_SIGNAL_NS);
+  TEST_ASSERT_FALSE(app.view.dialog.open);
+  TEST_ASSERT_EQUAL_INT(200, sent_pid);
+  TEST_ASSERT_EQUAL_INT(CONTROL_TERMINATE, sent_action);
+  TEST_ASSERT_EQUAL_STRING("Sent SIGTERM to bravo (PID 200)", app.view.notice);
+  TEST_ASSERT_EQUAL_UINT64(now_ns + AFTER_SIGNAL_NS, app.next_sample_at);
   finish(&app);
 }
 
@@ -522,11 +526,11 @@ static void kills_after_a_confirmation(void)
   start(&app);
   press(&app, 'j');
   press(&app, 'X');
-  CHECK_TEXT(app.view.dialog.title, "Force kill this process?");
-  CHECK_TEXT(app.view.dialog.confirm, "Kill");
+  TEST_ASSERT_EQUAL_STRING("Force kill this process?", app.view.dialog.title);
+  TEST_ASSERT_EQUAL_STRING("Kill", app.view.dialog.confirm);
   press_key(&app, TB_KEY_ENTER);
-  CHECK_INT(sent_action, CONTROL_KILL);
-  CHECK_TEXT(app.view.notice, "Sent SIGKILL to bravo (PID 200)");
+  TEST_ASSERT_EQUAL_INT(CONTROL_KILL, sent_action);
+  TEST_ASSERT_EQUAL_STRING("Sent SIGKILL to bravo (PID 200)", app.view.notice);
   finish(&app);
 }
 
@@ -540,7 +544,7 @@ static void keeps_the_target_while_the_dialog_is_open(void)
   world_count = 1;
   sample_later(&app);
   press(&app, 'y');
-  CHECK_INT(sent_pid, 200);
+  TEST_ASSERT_EQUAL_INT(200, sent_pid);
   finish(&app);
 }
 
@@ -553,11 +557,11 @@ static void explains_why_ending_failed(void)
   press(&app, 'j');
   press(&app, 'x');
   press(&app, 'y');
-  CHECK_CONTAINS(app.view.notice, "Can't terminate bravo: ");
-  CHECK(app.view.notice_is_error);
+  ASSERT_CONTAINS("Can't terminate bravo: ", app.view.notice);
+  TEST_ASSERT_TRUE(app.view.notice_is_error);
   press(&app, 'X');
   press(&app, 'y');
-  CHECK_CONTAINS(app.view.notice, "Can't kill bravo: ");
+  ASSERT_CONTAINS("Can't kill bravo: ", app.view.notice);
   finish(&app);
 }
 
@@ -567,12 +571,14 @@ static void refuses_to_end_a_protected_process(void)
 
   start(&app);
   press(&app, 'x');
-  CHECK(!app.view.dialog.open);
-  CHECK_TEXT(app.view.notice, "Can't terminate alpha: protected process");
+  TEST_ASSERT_FALSE(app.view.dialog.open);
+  TEST_ASSERT_EQUAL_STRING("Can't terminate alpha: protected process",
+                           app.view.notice);
   press(&app, 'X');
-  CHECK(!app.view.dialog.open);
-  CHECK_TEXT(app.view.notice, "Can't kill alpha: protected process");
-  CHECK_INT(sent_pid, 0);
+  TEST_ASSERT_FALSE(app.view.dialog.open);
+  TEST_ASSERT_EQUAL_STRING("Can't kill alpha: protected process",
+                           app.view.notice);
+  TEST_ASSERT_EQUAL_INT(0, sent_pid);
   finish(&app);
 }
 
@@ -584,20 +590,20 @@ static void cancels_the_dialog(void)
   press(&app, 'j');
   press(&app, 'x');
   press(&app, 'z');
-  CHECK(app.view.dialog.open);
+  TEST_ASSERT_TRUE(app.view.dialog.open);
   press(&app, 'n');
-  CHECK(!app.view.dialog.open);
+  TEST_ASSERT_FALSE(app.view.dialog.open);
   press(&app, 'x');
   press(&app, 'q');
-  CHECK(!app.view.dialog.open);
+  TEST_ASSERT_FALSE(app.view.dialog.open);
   press(&app, 'x');
   press_key(&app, TB_KEY_ESC);
-  CHECK(!app.view.dialog.open);
-  CHECK(app.running);
-  CHECK_INT(sent_pid, 0);
+  TEST_ASSERT_FALSE(app.view.dialog.open);
+  TEST_ASSERT_TRUE(app.running);
+  TEST_ASSERT_EQUAL_INT(0, sent_pid);
   press(&app, 'x');
   press_key(&app, TB_KEY_CTRL_C);
-  CHECK(!app.running);
+  TEST_ASSERT_FALSE(app.running);
   finish(&app);
 }
 
@@ -607,18 +613,18 @@ static void filters_while_typing(void)
 
   start(&app);
   press(&app, '/');
-  CHECK(app.view.searching);
+  TEST_ASSERT_TRUE(app.view.searching);
   type_text(&app, "a");
-  CHECK_INT(app.view.visible_count, 4);
+  TEST_ASSERT_EQUAL_INT(4, app.view.visible_count);
   type_text(&app, "r");
-  CHECK_INT(app.view.visible_count, 1);
-  CHECK_INT(selected_pid(&app), 300);
+  TEST_ASSERT_EQUAL_INT(1, app.view.visible_count);
+  TEST_ASSERT_EQUAL_INT(300, selected_pid(&app));
   press_key(&app, TB_KEY_BACKSPACE);
-  CHECK_TEXT(app.view.query, "a");
+  TEST_ASSERT_EQUAL_STRING("a", app.view.query);
   press_key(&app, TB_KEY_BACKSPACE2);
   press_key(&app, TB_KEY_BACKSPACE2);
-  CHECK_TEXT(app.view.query, "");
-  CHECK_INT(app.view.visible_count, WORLD_SIZE);
+  TEST_ASSERT_EQUAL_STRING("", app.view.query);
+  TEST_ASSERT_EQUAL_INT(WORLD_SIZE, app.view.visible_count);
   finish(&app);
 }
 
@@ -631,9 +637,9 @@ static void accepts_only_printable_text(void)
   press_key(&app, TB_KEY_SPACE);
   press(&app, 0xE9);
   press_key(&app, TB_KEY_F1);
-  CHECK_TEXT(app.view.query, " ");
+  TEST_ASSERT_EQUAL_STRING(" ", app.view.query);
   type_text(&app, "0123456789012345678901234567890123456789");
-  CHECK_INT(strlen(app.view.query), SEARCH_QUERY_SIZE - 1);
+  TEST_ASSERT_EQUAL_INT(SEARCH_QUERY_SIZE - 1, strlen(app.view.query));
   finish(&app);
 }
 
@@ -646,9 +652,9 @@ static void moves_and_quits_while_searching(void)
   press_key(&app, TB_KEY_ARROW_DOWN);
   press_key(&app, TB_KEY_ARROW_DOWN);
   press_key(&app, TB_KEY_ARROW_UP);
-  CHECK_INT(app.view.selected, 1);
+  TEST_ASSERT_EQUAL_INT(1, app.view.selected);
   press_key(&app, TB_KEY_CTRL_C);
-  CHECK(!app.running);
+  TEST_ASSERT_FALSE(app.running);
   finish(&app);
 }
 
@@ -660,14 +666,14 @@ static void keeps_the_filter_until_escape(void)
   press(&app, '/');
   type_text(&app, "echo");
   press_key(&app, TB_KEY_ENTER);
-  CHECK(!app.view.searching);
+  TEST_ASSERT_FALSE(app.view.searching);
   sample_later(&app);
-  CHECK_INT(app.view.visible_count, 1);
+  TEST_ASSERT_EQUAL_INT(1, app.view.visible_count);
   press_key(&app, TB_KEY_ESC);
-  CHECK_INT(app.view.visible_count, WORLD_SIZE);
-  CHECK(app.running);
+  TEST_ASSERT_EQUAL_INT(WORLD_SIZE, app.view.visible_count);
+  TEST_ASSERT_TRUE(app.running);
   press_key(&app, TB_KEY_ESC);
-  CHECK(!app.running);
+  TEST_ASSERT_FALSE(app.running);
   finish(&app);
 }
 
@@ -679,9 +685,9 @@ static void clears_the_search_with_escape(void)
   press(&app, '/');
   type_text(&app, "echo");
   press_key(&app, TB_KEY_ESC);
-  CHECK(!app.view.searching);
-  CHECK_TEXT(app.view.query, "");
-  CHECK_INT(app.view.visible_count, WORLD_SIZE);
+  TEST_ASSERT_FALSE(app.view.searching);
+  TEST_ASSERT_EQUAL_STRING("", app.view.query);
+  TEST_ASSERT_EQUAL_INT(WORLD_SIZE, app.view.visible_count);
   finish(&app);
 }
 
@@ -691,27 +697,27 @@ static void opens_and_closes_details(void)
 
   start(&app);
   press_key(&app, TB_KEY_ENTER);
-  CHECK(app.view.detail_open);
+  TEST_ASSERT_TRUE(app.view.detail_open);
   refresh_detail(&app);
-  CHECK_INT(app.view.detail_pid, 100);
-  CHECK_TEXT(app.view.detail_user, "user501");
-  CHECK_TEXT(app.view.detail_command, "/bin/100");
+  TEST_ASSERT_EQUAL_INT(100, app.view.detail_pid);
+  TEST_ASSERT_EQUAL_STRING("user501", app.view.detail_user);
+  TEST_ASSERT_EQUAL_STRING("/bin/100", app.view.detail_command);
   refresh_detail(&app);
-  CHECK_INT(command_reads, 1);
+  TEST_ASSERT_EQUAL_INT(1, command_reads);
   press(&app, '/');
-  CHECK(!app.view.searching);
+  TEST_ASSERT_FALSE(app.view.searching);
   press(&app, 'j');
   refresh_detail(&app);
-  CHECK_TEXT(app.view.detail_command, "/bin/200");
+  TEST_ASSERT_EQUAL_STRING("/bin/200", app.view.detail_command);
   press_key(&app, TB_KEY_ENTER);
-  CHECK(!app.view.detail_open);
+  TEST_ASSERT_FALSE(app.view.detail_open);
   press_key(&app, TB_KEY_ENTER);
   press_key(&app, TB_KEY_ESC);
-  CHECK(!app.view.detail_open);
+  TEST_ASSERT_FALSE(app.view.detail_open);
   press_key(&app, TB_KEY_ENTER);
   press(&app, 'q');
-  CHECK(!app.view.detail_open);
-  CHECK(app.running);
+  TEST_ASSERT_FALSE(app.view.detail_open);
+  TEST_ASSERT_TRUE(app.running);
   finish(&app);
 }
 
@@ -724,12 +730,12 @@ static void fills_in_missing_details(void)
   app.processes.items[0].has_uid = false;
   press_key(&app, TB_KEY_ENTER);
   refresh_detail(&app);
-  CHECK_TEXT(app.view.detail_user, "unknown");
-  CHECK_TEXT(app.view.detail_command, "[alpha]");
+  TEST_ASSERT_EQUAL_STRING("unknown", app.view.detail_user);
+  TEST_ASSERT_EQUAL_STRING("[alpha]", app.view.detail_command);
   world_count = 0;
   sample_later(&app);
   refresh_detail(&app);
-  CHECK_INT(app.view.detail_pid, 100);
+  TEST_ASSERT_EQUAL_INT(100, app.view.detail_pid);
   finish(&app);
 }
 
@@ -742,8 +748,8 @@ static void closes_details_when_the_process_exits(void)
   press_key(&app, TB_KEY_ENTER);
   world_count = 4;
   sample_later(&app);
-  CHECK(!app.view.detail_open);
-  CHECK_TEXT(app.view.notice, "echo (PID 500) exited");
+  TEST_ASSERT_FALSE(app.view.detail_open);
+  TEST_ASSERT_EQUAL_STRING("echo (PID 500) exited", app.view.notice);
   finish(&app);
 }
 
@@ -753,12 +759,12 @@ static void quits_from_the_keyboard(void)
 
   start(&app);
   press(&app, 'z');
-  CHECK(app.running);
+  TEST_ASSERT_TRUE(app.running);
   press(&app, 'q');
-  CHECK(!app.running);
+  TEST_ASSERT_FALSE(app.running);
   app.running = true;
   press_key(&app, TB_KEY_CTRL_C);
-  CHECK(!app.running);
+  TEST_ASSERT_FALSE(app.running);
   finish(&app);
 }
 
@@ -766,8 +772,8 @@ static void fails_without_a_terminal(void)
 {
   reset();
   init_result = TB_ERR_INIT_OPEN;
-  CHECK_INT(app_run(SORT_CPU), -1);
-  CHECK_INT(draws, 0);
+  TEST_ASSERT_EQUAL_INT(-1, app_run(SORT_CPU));
+  TEST_ASSERT_EQUAL_INT(0, draws);
 }
 
 static void runs_until_the_user_quits(void)
@@ -784,15 +790,15 @@ static void runs_until_the_user_quits(void)
   reset();
   script = events;
   script_length = sizeof(events) / sizeof(events[0]);
-  CHECK_INT(app_run(SORT_PID), 0);
-  CHECK_INT(script_position, script_length);
-  CHECK_INT(shutdowns, 1);
-  CHECK(saw_loading);
-  CHECK(saw_notice);
-  CHECK_TEXT(last_notice, "");
-  CHECK_TEXT(last_user, "user501");
-  CHECK_INT(sent_pid, 200);
-  CHECK(samples >= 5);
+  TEST_ASSERT_EQUAL_INT(0, app_run(SORT_PID));
+  TEST_ASSERT_EQUAL_INT(script_length, script_position);
+  TEST_ASSERT_EQUAL_INT(1, shutdowns);
+  TEST_ASSERT_TRUE(saw_loading);
+  TEST_ASSERT_TRUE(saw_notice);
+  TEST_ASSERT_EQUAL_STRING("", last_notice);
+  TEST_ASSERT_EQUAL_STRING("user501", last_user);
+  TEST_ASSERT_EQUAL_INT(200, sent_pid);
+  TEST_ASSERT_GREATER_OR_EQUAL(5, samples);
 }
 
 static void expect_colors(const char *colorterm, bool truecolor)
@@ -808,9 +814,10 @@ static void expect_colors(const char *colorterm, bool truecolor)
     setenv("COLORTERM", colorterm, 1);
   }
 
-  CHECK_INT(app_run(SORT_CPU), 0);
-  CHECK_INT(output_mode, truecolor ? TB_OUTPUT_TRUECOLOR : TB_OUTPUT_256);
-  CHECK_INT(draws_truecolor, truecolor);
+  TEST_ASSERT_EQUAL_INT(0, app_run(SORT_CPU));
+  TEST_ASSERT_EQUAL_INT(truecolor ? TB_OUTPUT_TRUECOLOR : TB_OUTPUT_256,
+                        output_mode);
+  TEST_ASSERT_EQUAL_INT(truecolor, draws_truecolor);
 }
 
 static void detects_truecolor_terminals(void)
@@ -823,35 +830,36 @@ static void detects_truecolor_terminals(void)
 
 int main(void)
 {
-  RUN(loads_until_the_second_sample);
-  RUN(ignores_actions_while_loading);
-  RUN(keeps_the_last_list_when_sampling_fails);
-  RUN(shows_nothing_when_memory_runs_out);
-  RUN(drops_the_oldest_cpu_history);
-  RUN(moves_the_selection);
-  RUN(follows_the_selected_process);
-  RUN(stays_in_the_list_when_processes_exit);
-  RUN(selects_the_next_process_when_one_exits);
-  RUN(cycles_the_sort_and_returns_to_the_top);
-  RUN(pauses_and_resumes);
-  RUN(explains_why_a_pause_failed);
-  RUN(terminates_after_a_confirmation);
-  RUN(kills_after_a_confirmation);
-  RUN(keeps_the_target_while_the_dialog_is_open);
-  RUN(explains_why_ending_failed);
-  RUN(refuses_to_end_a_protected_process);
-  RUN(cancels_the_dialog);
-  RUN(filters_while_typing);
-  RUN(accepts_only_printable_text);
-  RUN(moves_and_quits_while_searching);
-  RUN(keeps_the_filter_until_escape);
-  RUN(clears_the_search_with_escape);
-  RUN(opens_and_closes_details);
-  RUN(fills_in_missing_details);
-  RUN(closes_details_when_the_process_exits);
-  RUN(quits_from_the_keyboard);
-  RUN(fails_without_a_terminal);
-  RUN(runs_until_the_user_quits);
-  RUN(detects_truecolor_terminals);
-  return test_finish("app");
+  UNITY_BEGIN();
+  RUN_TEST(loads_until_the_second_sample);
+  RUN_TEST(ignores_actions_while_loading);
+  RUN_TEST(keeps_the_last_list_when_sampling_fails);
+  RUN_TEST(shows_nothing_when_memory_runs_out);
+  RUN_TEST(drops_the_oldest_cpu_history);
+  RUN_TEST(moves_the_selection);
+  RUN_TEST(follows_the_selected_process);
+  RUN_TEST(stays_in_the_list_when_processes_exit);
+  RUN_TEST(selects_the_next_process_when_one_exits);
+  RUN_TEST(cycles_the_sort_and_returns_to_the_top);
+  RUN_TEST(pauses_and_resumes);
+  RUN_TEST(explains_why_a_pause_failed);
+  RUN_TEST(terminates_after_a_confirmation);
+  RUN_TEST(kills_after_a_confirmation);
+  RUN_TEST(keeps_the_target_while_the_dialog_is_open);
+  RUN_TEST(explains_why_ending_failed);
+  RUN_TEST(refuses_to_end_a_protected_process);
+  RUN_TEST(cancels_the_dialog);
+  RUN_TEST(filters_while_typing);
+  RUN_TEST(accepts_only_printable_text);
+  RUN_TEST(moves_and_quits_while_searching);
+  RUN_TEST(keeps_the_filter_until_escape);
+  RUN_TEST(clears_the_search_with_escape);
+  RUN_TEST(opens_and_closes_details);
+  RUN_TEST(fills_in_missing_details);
+  RUN_TEST(closes_details_when_the_process_exits);
+  RUN_TEST(quits_from_the_keyboard);
+  RUN_TEST(fails_without_a_terminal);
+  RUN_TEST(runs_until_the_user_quits);
+  RUN_TEST(detects_truecolor_terminals);
+  return UNITY_END();
 }

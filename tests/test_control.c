@@ -1,124 +1,118 @@
 #include <errno.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <unity.h>
 
 #include "control.h"
-#include "test.h"
+#include "support/child.h"
 
-static pid_t start_child(void)
+static pid_t pid;
+
+void setUp(void)
 {
-  pid_t pid = fork();
-
-  if (pid == 0)
-  {
-    while (true)
-    {
-      pause();
-    }
-  }
-
-  return pid;
+  pid = child_start();
 }
 
-static int wait_for_change(pid_t pid)
+void tearDown(void)
+{
+  child_end();
+}
+
+static int wait_for_change(void)
 {
   int status = 0;
 
-  CHECK_INT(waitpid(pid, &status, WUNTRACED | WCONTINUED), pid);
+  TEST_ASSERT_EQUAL_INT(pid, waitpid(pid, &status, WUNTRACED | WCONTINUED));
   return status;
 }
 
-static bool was_stopped(pid_t pid)
+static bool was_stopped(void)
 {
-  int status = wait_for_change(pid);
+  int status = wait_for_change();
 
   return WIFSTOPPED(status);
 }
 
-static bool was_continued(pid_t pid)
+static bool was_continued(void)
 {
-  int status = wait_for_change(pid);
+  int status = wait_for_change();
 
   return WIFCONTINUED(status);
 }
 
 static void protects_system_processes_and_itself(void)
 {
-  CHECK(control_is_protected(-1));
-  CHECK(control_is_protected(0));
-  CHECK(control_is_protected(1));
-  CHECK(control_is_protected(getpid()));
-  CHECK(!control_is_protected(getppid()));
-  CHECK_INT(control_send(getpid(), CONTROL_KILL), CONTROL_PROTECTED);
+  TEST_ASSERT_TRUE(control_is_protected(-1));
+  TEST_ASSERT_TRUE(control_is_protected(0));
+  TEST_ASSERT_TRUE(control_is_protected(1));
+  TEST_ASSERT_TRUE(control_is_protected(getpid()));
+  TEST_ASSERT_FALSE(control_is_protected(getppid()));
+  TEST_ASSERT_EQUAL_INT(CONTROL_PROTECTED,
+                        control_send(getpid(), CONTROL_KILL));
 }
 
 static void pauses_and_resumes_a_process(void)
 {
-  pid_t pid = start_child();
+  TEST_ASSERT_EQUAL_INT(0, control_send(pid, CONTROL_PAUSE));
+  TEST_ASSERT_TRUE(was_stopped());
+  TEST_ASSERT_EQUAL_INT(0, control_send(pid, CONTROL_RESUME));
+  TEST_ASSERT_TRUE(was_continued());
+  TEST_ASSERT_EQUAL_INT(0, control_send(pid, CONTROL_KILL));
 
-  CHECK_INT(control_send(pid, CONTROL_PAUSE), 0);
-  CHECK(was_stopped(pid));
-  CHECK_INT(control_send(pid, CONTROL_RESUME), 0);
-  CHECK(was_continued(pid));
-  CHECK_INT(control_send(pid, CONTROL_KILL), 0);
+  int status = wait_for_change();
 
-  int status = wait_for_change(pid);
-
-  CHECK(WIFSIGNALED(status));
-  CHECK_INT(WTERMSIG(status), SIGKILL);
+  TEST_ASSERT_TRUE(WIFSIGNALED(status));
+  TEST_ASSERT_EQUAL_INT(SIGKILL, WTERMSIG(status));
 }
 
 static void terminates_a_paused_process(void)
 {
-  pid_t pid = start_child();
   int status = 0;
 
-  CHECK_INT(control_send(pid, CONTROL_PAUSE), 0);
-  CHECK(was_stopped(pid));
-  CHECK_INT(control_send(pid, CONTROL_TERMINATE), 0);
-  CHECK_INT(waitpid(pid, &status, 0), pid);
-  CHECK(WIFSIGNALED(status));
-  CHECK_INT(WTERMSIG(status), SIGTERM);
+  TEST_ASSERT_EQUAL_INT(0, control_send(pid, CONTROL_PAUSE));
+  TEST_ASSERT_TRUE(was_stopped());
+  TEST_ASSERT_EQUAL_INT(0, control_send(pid, CONTROL_TERMINATE));
+  TEST_ASSERT_EQUAL_INT(pid, waitpid(pid, &status, 0));
+  TEST_ASSERT_TRUE(WIFSIGNALED(status));
+  TEST_ASSERT_EQUAL_INT(SIGTERM, WTERMSIG(status));
 }
 
 static void reports_a_missing_process(void)
 {
-  pid_t pid = start_child();
-
-  CHECK_INT(control_send(pid, CONTROL_KILL), 0);
-  CHECK_INT(waitpid(pid, NULL, 0), pid);
-  CHECK_INT(control_send(pid, CONTROL_PAUSE), ESRCH);
+  TEST_ASSERT_EQUAL_INT(0, control_send(pid, CONTROL_KILL));
+  TEST_ASSERT_EQUAL_INT(pid, waitpid(pid, NULL, 0));
+  TEST_ASSERT_EQUAL_INT(ESRCH, control_send(pid, CONTROL_PAUSE));
 }
 
 static void sends_a_harmless_signal_for_an_unknown_action(void)
 {
-  pid_t pid = start_child();
-
-  CHECK_INT(control_send(pid, CONTROL_PAUSE), 0);
-  CHECK(was_stopped(pid));
-  CHECK_INT(control_send(pid, (ControlAction)99), 0);
-  CHECK(was_continued(pid));
-  CHECK_INT(control_send(pid, CONTROL_KILL), 0);
-  CHECK_INT(waitpid(pid, NULL, 0), pid);
+  TEST_ASSERT_EQUAL_INT(0, control_send(pid, CONTROL_PAUSE));
+  TEST_ASSERT_TRUE(was_stopped());
+  TEST_ASSERT_EQUAL_INT(0, control_send(pid, (ControlAction)99));
+  TEST_ASSERT_TRUE(was_continued());
+  TEST_ASSERT_EQUAL_INT(0, control_send(pid, CONTROL_KILL));
+  TEST_ASSERT_EQUAL_INT(pid, waitpid(pid, NULL, 0));
 }
 
 static void names_every_signal(void)
 {
-  CHECK_TEXT(control_signal_name(CONTROL_PAUSE), "SIGSTOP");
-  CHECK_TEXT(control_signal_name(CONTROL_RESUME), "SIGCONT");
-  CHECK_TEXT(control_signal_name(CONTROL_TERMINATE), "SIGTERM");
-  CHECK_TEXT(control_signal_name(CONTROL_KILL), "SIGKILL");
-  CHECK_TEXT(control_signal_name((ControlAction)99), "SIGCONT");
+  TEST_ASSERT_EQUAL_STRING("SIGSTOP", control_signal_name(CONTROL_PAUSE));
+  TEST_ASSERT_EQUAL_STRING("SIGCONT", control_signal_name(CONTROL_RESUME));
+  TEST_ASSERT_EQUAL_STRING("SIGTERM", control_signal_name(CONTROL_TERMINATE));
+  TEST_ASSERT_EQUAL_STRING("SIGKILL", control_signal_name(CONTROL_KILL));
+  TEST_ASSERT_EQUAL_STRING("SIGCONT", control_signal_name((ControlAction)99));
 }
 
 int main(void)
 {
-  RUN(protects_system_processes_and_itself);
-  RUN(pauses_and_resumes_a_process);
-  RUN(terminates_a_paused_process);
-  RUN(reports_a_missing_process);
-  RUN(sends_a_harmless_signal_for_an_unknown_action);
-  RUN(names_every_signal);
-  return test_finish("control");
+  UNITY_BEGIN();
+  RUN_TEST(protects_system_processes_and_itself);
+  RUN_TEST(pauses_and_resumes_a_process);
+  RUN_TEST(terminates_a_paused_process);
+  RUN_TEST(reports_a_missing_process);
+  RUN_TEST(sends_a_harmless_signal_for_an_unknown_action);
+  RUN_TEST(names_every_signal);
+  return UNITY_END();
 }

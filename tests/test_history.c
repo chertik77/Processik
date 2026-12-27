@@ -1,5 +1,6 @@
+#include <unity.h>
+
 #include "history.h"
-#include "test.h"
 
 static void push_numbers(History *history, int count)
 {
@@ -15,15 +16,15 @@ static void keeps_samples_in_order(void)
 
   push_numbers(&history, 3);
 
-  CHECK_INT(history.count, 3);
-  CHECK_INT(history.start, 0);
+  TEST_ASSERT_EQUAL_INT(3, history.count);
+  TEST_ASSERT_EQUAL_INT(0, history.start);
 
   for (int i = 0; i < 3; i++)
   {
     int slot = history_slot(&history, i);
 
-    CHECK_NUMBER(history.cpu_percent[slot], i);
-    CHECK_INT(history.memory_bytes[slot], i * 1024LL);
+    TEST_ASSERT_DOUBLE_WITHIN(0.001, i, history.cpu_percent[slot]);
+    TEST_ASSERT_EQUAL_UINT64(i * 1024LL, history.memory_bytes[slot]);
   }
 }
 
@@ -36,10 +37,12 @@ static void overwrites_the_oldest_when_full(void)
   int oldest = history_slot(&history, 0);
   int newest = history_slot(&history, HISTORY_SIZE - 1);
 
-  CHECK_INT(history.count, HISTORY_SIZE);
-  CHECK_NUMBER(history.cpu_percent[oldest], 5);
-  CHECK_NUMBER(history.cpu_percent[newest], HISTORY_SIZE + 4);
-  CHECK_INT(history.memory_bytes[newest], (HISTORY_SIZE + 4) * 1024LL);
+  TEST_ASSERT_EQUAL_INT(HISTORY_SIZE, history.count);
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 5, history.cpu_percent[oldest]);
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, HISTORY_SIZE + 4,
+                            history.cpu_percent[newest]);
+  TEST_ASSERT_EQUAL_UINT64((HISTORY_SIZE + 4) * 1024LL,
+                           history.memory_bytes[newest]);
 }
 
 static void wraps_around_to_the_first_slot(void)
@@ -48,14 +51,15 @@ static void wraps_around_to_the_first_slot(void)
 
   push_numbers(&history, HISTORY_SIZE * 2);
 
-  CHECK_INT(history.start, 0);
-  CHECK_NUMBER(history.cpu_percent[0], HISTORY_SIZE);
+  TEST_ASSERT_EQUAL_INT(0, history.start);
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, HISTORY_SIZE, history.cpu_percent[0]);
 }
 
 int main(void)
 {
-  RUN(keeps_samples_in_order);
-  RUN(overwrites_the_oldest_when_full);
-  RUN(wraps_around_to_the_first_slot);
-  return test_finish("history");
+  UNITY_BEGIN();
+  RUN_TEST(keeps_samples_in_order);
+  RUN_TEST(overwrites_the_oldest_when_full);
+  RUN_TEST(wraps_around_to_the_first_slot);
+  return UNITY_END();
 }

@@ -1,5 +1,6 @@
+#include <unity.h>
+
 #include "format.h"
-#include "test.h"
 
 static const char *format(unsigned long long bytes)
 {
@@ -11,22 +12,23 @@ static const char *format(unsigned long long bytes)
 
 static void shows_small_sizes_in_bytes(void)
 {
-  CHECK_TEXT(format(0), "0B");
-  CHECK_TEXT(format(1023), "1023B");
+  TEST_ASSERT_EQUAL_STRING("0B", format(0));
+  TEST_ASSERT_EQUAL_STRING("1023B", format(1023));
 }
 
 static void picks_the_largest_fitting_unit(void)
 {
-  CHECK_TEXT(format(1024), "1.0K");
-  CHECK_TEXT(format(1536), "1.5K");
-  CHECK_TEXT(format(1024ULL * 1024), "1.0M");
-  CHECK_TEXT(format(1024ULL * 1024 * 1024 * 3 / 2), "1.5G");
-  CHECK_TEXT(format(1024ULL * 1024 * 1024 * 1024), "1.0T");
+  TEST_ASSERT_EQUAL_STRING("1.0K", format(1024));
+  TEST_ASSERT_EQUAL_STRING("1.5K", format(1536));
+  TEST_ASSERT_EQUAL_STRING("1.0M", format(1024ULL * 1024));
+  TEST_ASSERT_EQUAL_STRING("1.5G", format(1024ULL * 1024 * 1024 * 3 / 2));
+  TEST_ASSERT_EQUAL_STRING("1.0T", format(1024ULL * 1024 * 1024 * 1024));
 }
 
 static void stops_at_terabytes(void)
 {
-  CHECK_TEXT(format(1024ULL * 1024 * 1024 * 1024 * 2048), "2048.0T");
+  TEST_ASSERT_EQUAL_STRING("2048.0T",
+                           format(1024ULL * 1024 * 1024 * 1024 * 2048));
 }
 
 static void never_writes_past_the_buffer(void)
@@ -34,14 +36,15 @@ static void never_writes_past_the_buffer(void)
   char text[4] = "abc";
 
   format_bytes(1023, text, sizeof(text));
-  CHECK_TEXT(text, "102");
+  TEST_ASSERT_EQUAL_STRING("102", text);
 }
 
 int main(void)
 {
-  RUN(shows_small_sizes_in_bytes);
-  RUN(picks_the_largest_fitting_unit);
-  RUN(stops_at_terabytes);
-  RUN(never_writes_past_the_buffer);
-  return test_finish("format");
+  UNITY_BEGIN();
+  RUN_TEST(shows_small_sizes_in_bytes);
+  RUN_TEST(picks_the_largest_fitting_unit);
+  RUN_TEST(stops_at_terabytes);
+  RUN_TEST(never_writes_past_the_buffer);
+  return UNITY_END();
 }

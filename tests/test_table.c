@@ -1,8 +1,9 @@
+#include <stdbool.h>
 #include <stdio.h>
+#include <unity.h>
 
 #include "support/capture.h"
 #include "table.h"
-#include "test.h"
 
 static const char *print(Process *items, int count)
 {
@@ -27,21 +28,24 @@ static void prints_one_row_per_process(void)
       {.pid = 1, .name = "launchd"},
   };
 
-  CHECK_TEXT(print(items, 2), "    PID    CPU%    MEMORY  NAME\n"
-                              "   1490    24.8      1.5M  Safari\n"
-                              "      1       -         -  launchd\n"
-                              "2 processes\n");
+  TEST_ASSERT_EQUAL_STRING("    PID    CPU%    MEMORY  NAME\n"
+                           "   1490    24.8      1.5M  Safari\n"
+                           "      1       -         -  launchd\n"
+                           "2 processes\n",
+                           print(items, 2));
 }
 
 static void prints_only_the_header_for_an_empty_list(void)
 {
-  CHECK_TEXT(print(NULL, 0), "    PID    CPU%    MEMORY  NAME\n"
-                             "0 processes\n");
+  TEST_ASSERT_EQUAL_STRING("    PID    CPU%    MEMORY  NAME\n"
+                           "0 processes\n",
+                           print(NULL, 0));
 }
 
 int main(void)
 {
-  RUN(prints_one_row_per_process);
-  RUN(prints_only_the_header_for_an_empty_list);
-  return test_finish("table");
+  UNITY_BEGIN();
+  RUN_TEST(prints_one_row_per_process);
+  RUN_TEST(prints_only_the_header_for_an_empty_list);
+  return UNITY_END();
 }

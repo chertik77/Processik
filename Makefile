@@ -24,10 +24,10 @@ BIN   = $(BUILD)/processik
 SRC = $(wildcard src/*.c src/ui/*.c)
 HDR = $(wildcard src/*.h src/platform/*.h src/ui/*.h)
 ALL = $(wildcard src/*.c src/platform/*.c src/ui/*.c) $(HDR) \
-      $(wildcard tests/*.[ch] tests/support/*.[ch])
+      $(wildcard tests/*.c tests/support/*.[ch])
 
 TEST_SRC     = $(wildcard tests/test_*.c)
-TEST_SUPPORT = tests/test.c $(wildcard tests/support/*.c)
+TEST_SUPPORT = $(wildcard tests/support/*.c)
 
 ifeq ($(UNAME),Darwin)
   SRC      += src/platform/darwin.c
@@ -48,7 +48,9 @@ LIB          = $(BUILD)/libprocessik.a
 TEST_LIB     = $(BUILD)/tests/libsupport.a
 TESTS        = $(TEST_SRC:tests/%.c=$(BUILD)/tests/%)
 TEST_OBJ     = $(TEST_SUPPORT:tests/%.c=$(BUILD)/tests/%.o)
-TEST_DEFINES = -DPROCESSIK_BIN=\"$(BIN)\"
+UNITY_OBJ    = $(BUILD)/unity/unity.o
+UNITY_FLAGS  = -isystem vendor/unity -DUNITY_INCLUDE_DOUBLE
+TEST_FLAGS   = $(UNITY_FLAGS) -DPROCESSIK_BIN=\"$(BIN)\"
 
 DEP = $(OBJ:.o=.d) $(TEST_OBJ:.o=.d) $(TESTS:=.d)
 
@@ -71,7 +73,7 @@ ifeq ($(UNAME),Darwin)
   LLVM_PROFDATA = xcrun llvm-profdata
 endif
 
-TIDY_FLAGS = -std=c17 $(WARNINGS) $(CPPFLAGS) $(TEST_DEFINES) \
+TIDY_FLAGS = -std=c17 $(WARNINGS) $(CPPFLAGS) $(TEST_FLAGS) \
              -D_FORTIFY_SOURCE=0
 
 # clang-tidy needs to be told where the macOS headers live
@@ -94,9 +96,13 @@ $(LIB): $(filter-out $(BUILD)/main.o,$(OBJ))
 
 $(BUILD)/tests/%.o: tests/%.c
 	@mkdir -p $(@D)
-	$(CC) $(CPPFLAGS) $(TEST_DEFINES) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
+	$(CC) $(CPPFLAGS) $(TEST_FLAGS) $(CFLAGS) $(DEPFLAGS) -c $< -o $@
 
-$(TEST_LIB): $(TEST_OBJ)
+$(UNITY_OBJ): vendor/unity/unity.c
+	@mkdir -p $(@D)
+	$(CC) $(UNITY_FLAGS) -std=c17 $(OPTFLAGS) -c $< -o $@
+
+$(TEST_LIB): $(TEST_OBJ) $(UNITY_OBJ)
 	@rm -f $@
 	$(AR) rcs $@ $^
 

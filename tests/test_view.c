@@ -1,7 +1,9 @@
+#include <stdbool.h>
 #include <stdio.h>
+#include <unity.h>
 
+#include "support/assertions.h"
 #include "support/terminal.h"
-#include "test.h"
 #include "ui/theme.h"
 #include "ui/view.h"
 
@@ -64,7 +66,7 @@ static ViewState make_state(void)
 
 static void expect_shown(const char *text)
 {
-  CHECK_CONTAINS(terminal_text(), text);
+  ASSERT_CONTAINS(text, terminal_text());
 }
 
 static void expect_hidden(const char *text)
@@ -72,7 +74,7 @@ static void expect_hidden(const char *text)
   int x = 0;
   int y = 0;
 
-  CHECK(!terminal_find(text, &x, &y));
+  TEST_ASSERT_FALSE(terminal_find(text, &x, &y));
 }
 
 static void draw(ViewState *state, int width, int height)
@@ -103,13 +105,13 @@ static void colors_the_cpu_bar_by_load(void)
   ViewState state = make_state();
 
   draw(&state, WIDTH, HEIGHT);
-  CHECK_INT(terminal_foreground(4, 6), THEME_RED);
+  TEST_ASSERT_EQUAL_HEX32(THEME_RED, terminal_foreground(4, 6));
   state.cpu_history[1] = 60.0;
   draw(&state, WIDTH, HEIGHT);
-  CHECK_INT(terminal_foreground(4, 6), THEME_YELLOW);
+  TEST_ASSERT_EQUAL_HEX32(THEME_YELLOW, terminal_foreground(4, 6));
   state.cpu_history[1] = 10.0;
   draw(&state, WIDTH, HEIGHT);
-  CHECK_INT(terminal_foreground(4, 6), THEME_ACCENT);
+  TEST_ASSERT_EQUAL_HEX32(THEME_ACCENT, terminal_foreground(4, 6));
 }
 
 static void shows_only_recent_history_in_a_narrow_card(void)
@@ -166,10 +168,10 @@ static void shows_every_process_state(void)
   expect_shown("\u25CF idle");
   expect_shown("\u25CF unknown");
   expect_shown("\u25CF sleeping");
-  CHECK_INT(terminal_color_of("\u25CF running"), THEME_GREEN);
-  CHECK_INT(terminal_color_of("\u25CF stopped"), THEME_YELLOW);
-  CHECK_INT(terminal_color_of("\u25CF zombie"), THEME_RED);
-  CHECK_INT(terminal_color_of("\u25CF waiting"), THEME_BLUE);
+  TEST_ASSERT_EQUAL_HEX32(THEME_GREEN, terminal_color_of("\u25CF running"));
+  TEST_ASSERT_EQUAL_HEX32(THEME_YELLOW, terminal_color_of("\u25CF stopped"));
+  TEST_ASSERT_EQUAL_HEX32(THEME_RED, terminal_color_of("\u25CF zombie"));
+  TEST_ASSERT_EQUAL_HEX32(THEME_BLUE, terminal_color_of("\u25CF waiting"));
 }
 
 static void shows_usage_or_a_dash(void)
@@ -206,8 +208,9 @@ static void highlights_the_selected_row(void)
 
   state.selected = 1;
   draw(&state, WIDTH, HEIGHT);
-  CHECK_INT(terminal_background(4, FIRST_ROW), THEME_BACKGROUND);
-  CHECK_INT(terminal_background(4, FIRST_ROW + 1), THEME_SELECTED);
+  TEST_ASSERT_EQUAL_HEX32(THEME_BACKGROUND, terminal_background(4, FIRST_ROW));
+  TEST_ASSERT_EQUAL_HEX32(THEME_SELECTED,
+                          terminal_background(4, FIRST_ROW + 1));
   expect_shown("2 / 8");
 }
 
@@ -217,12 +220,12 @@ static void scrolls_to_the_selected_row(void)
 
   state.selected = 6;
   draw(&state, WIDTH, 17);
-  CHECK_INT(state.scroll, 4);
+  TEST_ASSERT_EQUAL_INT(4, state.scroll);
   expect_shown("golf");
   expect_hidden("alpha");
   state.selected = 2;
   draw(&state, WIDTH, 17);
-  CHECK_INT(state.scroll, 2);
+  TEST_ASSERT_EQUAL_INT(2, state.scroll);
   expect_shown("charlie");
   expect_hidden("golf");
 }
@@ -242,10 +245,11 @@ static void shows_notices_by_kind(void)
 
   snprintf(state.notice, sizeof(state.notice), "Paused alpha");
   draw(&state, WIDTH, HEIGHT);
-  CHECK_INT(terminal_color_of("\u25CF Paused alpha"), THEME_GREEN);
+  TEST_ASSERT_EQUAL_HEX32(THEME_GREEN,
+                          terminal_color_of("\u25CF Paused alpha"));
   state.notice_is_error = true;
   draw(&state, WIDTH, HEIGHT);
-  CHECK_INT(terminal_color_of("\u25CF Paused alpha"), THEME_RED);
+  TEST_ASSERT_EQUAL_HEX32(THEME_RED, terminal_color_of("\u25CF Paused alpha"));
 }
 
 static void cuts_a_notice_that_is_too_long(void)
@@ -265,7 +269,7 @@ static void ignores_a_notice_without_readable_text(void)
 
   snprintf(state.notice, sizeof(state.notice), "\xC3");
   draw(&state, WIDTH, HEIGHT);
-  CHECK_INT(terminal_glyph(WIDTH - 14, 1), ' ');
+  TEST_ASSERT_EQUAL_HEX32(' ', terminal_glyph(WIDTH - 14, 1));
   expect_shown("live");
 }
 
@@ -346,7 +350,7 @@ static void shows_process_details_with_charts(void)
   expect_shown("low 1.0M \u00B7 peak 3.0M");
   expect_shown("last 4 s");
   expect_shown("esc  close");
-  CHECK_INT(terminal_foreground(4, 1), THEME_OVERLAY);
+  TEST_ASSERT_EQUAL_HEX32(THEME_OVERLAY, terminal_foreground(4, 1));
 }
 
 static void scales_the_chart_above_one_core(void)
@@ -405,7 +409,7 @@ static void asks_for_confirmation(void)
   expect_shown(dialog.detail);
   expect_shown(" n Cancel ");
   expect_shown(" y Terminate ");
-  CHECK_INT(terminal_foreground(4, 1), THEME_OVERLAY);
+  TEST_ASSERT_EQUAL_HEX32(THEME_OVERLAY, terminal_foreground(4, 1));
 }
 
 static void asks_for_a_larger_terminal(void)
@@ -426,39 +430,40 @@ static void counts_the_rows_of_a_page(void)
   ViewState state = make_state();
 
   draw(&state, WIDTH, HEIGHT);
-  CHECK_INT(view_page_size(), 16);
+  TEST_ASSERT_EQUAL_INT(16, view_page_size());
   draw(&state, WIDTH, 10);
-  CHECK_INT(view_page_size(), 1);
+  TEST_ASSERT_EQUAL_INT(1, view_page_size());
 }
 
 int main(void)
 {
+  UNITY_BEGIN();
   terminal_open(WIDTH, HEIGHT);
-  RUN(shows_the_header_and_cards);
-  RUN(colors_the_cpu_bar_by_load);
-  RUN(shows_only_recent_history_in_a_narrow_card);
-  RUN(handles_missing_system_numbers);
-  RUN(shows_a_skeleton_while_loading);
-  RUN(shows_every_process_state);
-  RUN(shows_usage_or_a_dash);
-  RUN(marks_the_sorted_column);
-  RUN(highlights_the_selected_row);
-  RUN(scrolls_to_the_selected_row);
-  RUN(hides_the_position_when_it_does_not_fit);
-  RUN(shows_notices_by_kind);
-  RUN(cuts_a_notice_that_is_too_long);
-  RUN(ignores_a_notice_without_readable_text);
-  RUN(shows_the_filter_above_the_table);
-  RUN(explains_an_empty_result);
-  RUN(shows_the_search_input);
-  RUN(blinks_the_search_caret);
-  RUN(shows_process_details_with_charts);
-  RUN(scales_the_chart_above_one_core);
-  RUN(explains_missing_history);
-  RUN(skips_details_without_a_selection);
-  RUN(asks_for_confirmation);
-  RUN(asks_for_a_larger_terminal);
-  RUN(counts_the_rows_of_a_page);
+  RUN_TEST(shows_the_header_and_cards);
+  RUN_TEST(colors_the_cpu_bar_by_load);
+  RUN_TEST(shows_only_recent_history_in_a_narrow_card);
+  RUN_TEST(handles_missing_system_numbers);
+  RUN_TEST(shows_a_skeleton_while_loading);
+  RUN_TEST(shows_every_process_state);
+  RUN_TEST(shows_usage_or_a_dash);
+  RUN_TEST(marks_the_sorted_column);
+  RUN_TEST(highlights_the_selected_row);
+  RUN_TEST(scrolls_to_the_selected_row);
+  RUN_TEST(hides_the_position_when_it_does_not_fit);
+  RUN_TEST(shows_notices_by_kind);
+  RUN_TEST(cuts_a_notice_that_is_too_long);
+  RUN_TEST(ignores_a_notice_without_readable_text);
+  RUN_TEST(shows_the_filter_above_the_table);
+  RUN_TEST(explains_an_empty_result);
+  RUN_TEST(shows_the_search_input);
+  RUN_TEST(blinks_the_search_caret);
+  RUN_TEST(shows_process_details_with_charts);
+  RUN_TEST(scales_the_chart_above_one_core);
+  RUN_TEST(explains_missing_history);
+  RUN_TEST(skips_details_without_a_selection);
+  RUN_TEST(asks_for_confirmation);
+  RUN_TEST(asks_for_a_larger_terminal);
+  RUN_TEST(counts_the_rows_of_a_page);
   terminal_close();
-  return test_finish("view");
+  return UNITY_END();
 }

@@ -1,11 +1,11 @@
 #include <dirent.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
-
-#include "test.h"
+#include <unity.h>
 
 #define PAGE      4096
 #define TICK_RATE 100
@@ -177,17 +177,17 @@ static void reset(void)
   realloc_fails = false;
   clock_ticks = TICK_RATE;
   page_bytes = PAGE;
-  CHECK_INT(platform_init(), 0);
+  TEST_ASSERT_EQUAL_INT(0, platform_init());
 }
 
 static void needs_clock_and_page_sizes(void)
 {
   reset();
   clock_ticks = -1;
-  CHECK_INT(platform_init(), -1);
+  TEST_ASSERT_EQUAL_INT(-1, platform_init());
   clock_ticks = TICK_RATE;
   page_bytes = -1;
-  CHECK_INT(platform_init(), -1);
+  TEST_ASSERT_EQUAL_INT(-1, platform_init());
 }
 
 static void lists_only_numeric_entries_with_a_name(void)
@@ -195,14 +195,14 @@ static void lists_only_numeric_entries_with_a_name(void)
   ProcessList list = {NULL, 0};
 
   reset();
-  CHECK_INT(platform_list_processes(&list), 0);
-  CHECK_INT(open_directories, 0);
-  CHECK_INT(list.count, 5);
-  CHECK_INT(list.items[0].pid, 1);
-  CHECK_INT(list.items[1].pid, 2);
-  CHECK_INT(list.items[2].pid, 42);
-  CHECK_INT(list.items[3].pid, 43);
-  CHECK_INT(list.items[4].pid, 44);
+  TEST_ASSERT_EQUAL_INT(0, platform_list_processes(&list));
+  TEST_ASSERT_EQUAL_INT(0, open_directories);
+  TEST_ASSERT_EQUAL_INT(5, list.count);
+  TEST_ASSERT_EQUAL_INT(1, list.items[0].pid);
+  TEST_ASSERT_EQUAL_INT(2, list.items[1].pid);
+  TEST_ASSERT_EQUAL_INT(42, list.items[2].pid);
+  TEST_ASSERT_EQUAL_INT(43, list.items[3].pid);
+  TEST_ASSERT_EQUAL_INT(44, list.items[4].pid);
   process_list_free(&list);
 }
 
@@ -211,18 +211,18 @@ static void reads_usage_from_the_stat_file(void)
   ProcessList list = {NULL, 0};
 
   reset();
-  CHECK_INT(platform_list_processes(&list), 0);
+  TEST_ASSERT_EQUAL_INT(0, platform_list_processes(&list));
 
   const Process *systemd = &list.items[0];
 
-  CHECK_TEXT(systemd->name, "systemd");
-  CHECK_INT(systemd->state, 'S');
-  CHECK(systemd->has_uid);
-  CHECK_INT(systemd->uid, 501);
-  CHECK_INT(systemd->thread_count, 3);
-  CHECK(systemd->has_usage);
-  CHECK_INT(systemd->cpu_time_ns, 2000000000LL);
-  CHECK_INT(systemd->memory_bytes, 25LL * PAGE);
+  TEST_ASSERT_EQUAL_STRING("systemd", systemd->name);
+  TEST_ASSERT_EQUAL_CHAR('S', systemd->state);
+  TEST_ASSERT_TRUE(systemd->has_uid);
+  TEST_ASSERT_EQUAL_INT(501, systemd->uid);
+  TEST_ASSERT_EQUAL_INT(3, systemd->thread_count);
+  TEST_ASSERT_TRUE(systemd->has_usage);
+  TEST_ASSERT_EQUAL_UINT64(2000000000LL, systemd->cpu_time_ns);
+  TEST_ASSERT_EQUAL_UINT64(25LL * PAGE, systemd->memory_bytes);
   process_list_free(&list);
 }
 
@@ -231,13 +231,13 @@ static void survives_brackets_and_spaces_in_names(void)
   ProcessList list = {NULL, 0};
 
   reset();
-  CHECK_INT(platform_list_processes(&list), 0);
+  TEST_ASSERT_EQUAL_INT(0, platform_list_processes(&list));
 
   const Process *odd = &list.items[2];
 
-  CHECK_TEXT(odd->name, "odd) R (name");
-  CHECK_INT(odd->state, 'T');
-  CHECK_INT(odd->memory_bytes, 2LL * PAGE);
+  TEST_ASSERT_EQUAL_STRING("odd) R (name", odd->name);
+  TEST_ASSERT_EQUAL_CHAR('T', odd->state);
+  TEST_ASSERT_EQUAL_UINT64(2LL * PAGE, odd->memory_bytes);
   process_list_free(&list);
 }
 
@@ -246,20 +246,20 @@ static void keeps_processes_without_usage(void)
   ProcessList list = {NULL, 0};
 
   reset();
-  CHECK_INT(platform_list_processes(&list), 0);
+  TEST_ASSERT_EQUAL_INT(0, platform_list_processes(&list));
 
   for (int i = 1; i < list.count; i++)
   {
     if (list.items[i].pid != 42)
     {
-      CHECK(!list.items[i].has_usage);
-      CHECK(!list.items[i].has_uid);
+      TEST_ASSERT_FALSE(list.items[i].has_usage);
+      TEST_ASSERT_FALSE(list.items[i].has_uid);
     }
   }
 
-  CHECK_INT(list.items[1].state, '?');
-  CHECK_INT(list.items[3].state, '?');
-  CHECK_INT(list.items[4].state, 'Z');
+  TEST_ASSERT_EQUAL_CHAR('?', list.items[1].state);
+  TEST_ASSERT_EQUAL_CHAR('?', list.items[3].state);
+  TEST_ASSERT_EQUAL_CHAR('Z', list.items[4].state);
   process_list_free(&list);
 }
 
@@ -269,9 +269,9 @@ static void grows_for_many_processes(void)
 
   reset();
   extra_entries = 600;
-  CHECK_INT(platform_list_processes(&list), 0);
-  CHECK_INT(list.count, 605);
-  CHECK_TEXT(list.items[604].name, "worker");
+  TEST_ASSERT_EQUAL_INT(0, platform_list_processes(&list));
+  TEST_ASSERT_EQUAL_INT(605, list.count);
+  TEST_ASSERT_EQUAL_STRING("worker", list.items[604].name);
   process_list_free(&list);
 }
 
@@ -281,15 +281,15 @@ static void reports_listing_failures(void)
 
   reset();
   directory_missing = true;
-  CHECK_INT(platform_list_processes(&list), -1);
+  TEST_ASSERT_EQUAL_INT(-1, platform_list_processes(&list));
   directory_missing = false;
   calloc_fails = true;
-  CHECK_INT(platform_list_processes(&list), -1);
+  TEST_ASSERT_EQUAL_INT(-1, platform_list_processes(&list));
   calloc_fails = false;
   realloc_fails = true;
   extra_entries = 600;
-  CHECK_INT(platform_list_processes(&list), -1);
-  CHECK_INT(open_directories, 0);
+  TEST_ASSERT_EQUAL_INT(-1, platform_list_processes(&list));
+  TEST_ASSERT_EQUAL_INT(0, open_directories);
   process_list_free(&list);
 }
 
@@ -298,12 +298,12 @@ static void reads_system_wide_usage(void)
   SystemStats stats = {0};
 
   reset();
-  CHECK_INT(platform_read_system(&stats), 0);
-  CHECK_INT(stats.cpu_busy_ticks, 155);
-  CHECK_INT(stats.cpu_total_ticks, 1005);
-  CHECK_INT(stats.memory_total_bytes, 16000LL * 1024);
-  CHECK_INT(stats.memory_used_bytes, 12000LL * 1024);
-  CHECK_INT(stats.cpu_count, 8);
+  TEST_ASSERT_EQUAL_INT(0, platform_read_system(&stats));
+  TEST_ASSERT_EQUAL_UINT64(155, stats.cpu_busy_ticks);
+  TEST_ASSERT_EQUAL_UINT64(1005, stats.cpu_total_ticks);
+  TEST_ASSERT_EQUAL_UINT64(16000LL * 1024, stats.memory_total_bytes);
+  TEST_ASSERT_EQUAL_UINT64(12000LL * 1024, stats.memory_used_bytes);
+  TEST_ASSERT_EQUAL_INT(8, stats.cpu_count);
 }
 
 static void expect_bad_system(const FakeFile *replacement, int count)
@@ -311,7 +311,7 @@ static void expect_bad_system(const FakeFile *replacement, int count)
   SystemStats stats = {0};
 
   use_files(replacement, count);
-  CHECK_INT(platform_read_system(&stats), -1);
+  TEST_ASSERT_EQUAL_INT(-1, platform_read_system(&stats));
 }
 
 static void rejects_unexpected_system_files(void)
@@ -345,23 +345,25 @@ static void reads_the_command_of_a_process(void)
   char command[COMMAND_SIZE] = "";
 
   reset();
-  CHECK_INT(platform_read_command(1, command, sizeof(command)), 0);
-  CHECK_TEXT(command, "/sbin/init splash");
-  CHECK_INT(platform_read_command(2, command, sizeof(command)), -1);
-  CHECK_INT(platform_read_command(46, command, sizeof(command)), -1);
+  TEST_ASSERT_EQUAL_INT(0, platform_read_command(1, command, sizeof(command)));
+  TEST_ASSERT_EQUAL_STRING("/sbin/init splash", command);
+  TEST_ASSERT_EQUAL_INT(-1, platform_read_command(2, command, sizeof(command)));
+  TEST_ASSERT_EQUAL_INT(-1,
+                        platform_read_command(46, command, sizeof(command)));
 }
 
 int main(void)
 {
-  RUN(needs_clock_and_page_sizes);
-  RUN(lists_only_numeric_entries_with_a_name);
-  RUN(reads_usage_from_the_stat_file);
-  RUN(survives_brackets_and_spaces_in_names);
-  RUN(keeps_processes_without_usage);
-  RUN(grows_for_many_processes);
-  RUN(reports_listing_failures);
-  RUN(reads_system_wide_usage);
-  RUN(rejects_unexpected_system_files);
-  RUN(reads_the_command_of_a_process);
-  return test_finish("linux");
+  UNITY_BEGIN();
+  RUN_TEST(needs_clock_and_page_sizes);
+  RUN_TEST(lists_only_numeric_entries_with_a_name);
+  RUN_TEST(reads_usage_from_the_stat_file);
+  RUN_TEST(survives_brackets_and_spaces_in_names);
+  RUN_TEST(keeps_processes_without_usage);
+  RUN_TEST(grows_for_many_processes);
+  RUN_TEST(reports_listing_failures);
+  RUN_TEST(reads_system_wide_usage);
+  RUN_TEST(rejects_unexpected_system_files);
+  RUN_TEST(reads_the_command_of_a_process);
+  return UNITY_END();
 }

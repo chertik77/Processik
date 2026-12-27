@@ -1,14 +1,16 @@
 #include <libproc.h>
 #include <mach/mach.h>
 #include <mach/mach_time.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/proc.h>
 #include <sys/sysctl.h>
 #include <unistd.h>
+#include <unity.h>
 
-#include "test.h"
+#include "support/assertions.h"
 
 typedef enum Failure
 {
@@ -151,11 +153,11 @@ static void needs_every_system_constant(void)
   for (int i = 0; i < 3; i++)
   {
     failure = failures[i];
-    CHECK_INT(platform_init(), -1);
+    TEST_ASSERT_EQUAL_INT(-1, platform_init());
   }
 
   failure = FAIL_NOTHING;
-  CHECK_INT(platform_init(), 0);
+  TEST_ASSERT_EQUAL_INT(0, platform_init());
 }
 
 static void reads_from_the_kernel(void)
@@ -164,14 +166,17 @@ static void reads_from_the_kernel(void)
   SystemStats stats = {0};
   char command[COMMAND_SIZE] = "";
 
-  CHECK_INT(platform_init(), 0);
-  CHECK_INT(platform_list_processes(&list), 0);
-  CHECK(list.count > 1);
-  CHECK_INT(platform_read_system(&stats), 0);
-  CHECK(stats.memory_total_bytes > stats.memory_used_bytes);
-  CHECK_INT(platform_read_command(getpid(), command, sizeof(command)), 0);
-  CHECK_CONTAINS(command, "tests/test_darwin");
-  CHECK_INT(platform_read_command(-1, command, sizeof(command)), -1);
+  TEST_ASSERT_EQUAL_INT(0, platform_init());
+  TEST_ASSERT_EQUAL_INT(0, platform_list_processes(&list));
+  TEST_ASSERT_GREATER_THAN(1, list.count);
+  TEST_ASSERT_EQUAL_INT(0, platform_read_system(&stats));
+  TEST_ASSERT_GREATER_THAN_UINT64(stats.memory_used_bytes,
+                                  stats.memory_total_bytes);
+  TEST_ASSERT_EQUAL_INT(
+      0, platform_read_command(getpid(), command, sizeof(command)));
+  ASSERT_CONTAINS("tests/test_darwin", command);
+  TEST_ASSERT_EQUAL_INT(-1,
+                        platform_read_command(-1, command, sizeof(command)));
   process_list_free(&list);
 }
 
@@ -189,8 +194,8 @@ static void reports_listing_failures(void)
     ProcessList list = {NULL, 0};
 
     failure = failures[i];
-    CHECK_INT(platform_list_processes(&list), -1);
-    CHECK(list.items == NULL);
+    TEST_ASSERT_EQUAL_INT(-1, platform_list_processes(&list));
+    TEST_ASSERT_NULL(list.items);
   }
 
   failure = FAIL_NOTHING;
@@ -201,9 +206,9 @@ static void reports_system_failures(void)
   SystemStats stats;
 
   failure = FAIL_CPU_LOAD;
-  CHECK_INT(platform_read_system(&stats), -1);
+  TEST_ASSERT_EQUAL_INT(-1, platform_read_system(&stats));
   failure = FAIL_VM_INFO;
-  CHECK_INT(platform_read_system(&stats), -1);
+  TEST_ASSERT_EQUAL_INT(-1, platform_read_system(&stats));
   failure = FAIL_NOTHING;
 }
 
@@ -212,9 +217,11 @@ static void reports_command_failures(void)
   char command[COMMAND_SIZE];
 
   failure = FAIL_COMMAND_MEMORY;
-  CHECK_INT(platform_read_command(getpid(), command, sizeof(command)), -1);
+  TEST_ASSERT_EQUAL_INT(
+      -1, platform_read_command(getpid(), command, sizeof(command)));
   failure = FAIL_COMMAND_READ;
-  CHECK_INT(platform_read_command(getpid(), command, sizeof(command)), -1);
+  TEST_ASSERT_EQUAL_INT(
+      -1, platform_read_command(getpid(), command, sizeof(command)));
   failure = FAIL_NOTHING;
 }
 
@@ -224,7 +231,7 @@ static Process list_fake(const FakeProcess *process)
   Process result = {0};
 
   fake = process;
-  CHECK_INT(platform_list_processes(&list), 0);
+  TEST_ASSERT_EQUAL_INT(0, platform_list_processes(&list));
   fake = NULL;
 
   if (list.count == 1)
@@ -246,10 +253,10 @@ static void prefers_the_long_name(void)
   const FakeProcess unnamed = {.full_info = true, .name = "", .comm = "short"};
   Process process = list_fake(&named);
 
-  CHECK_INT(process.pid, 77);
-  CHECK_TEXT(process.name, "a long process name");
-  CHECK_INT(process.uid, 501);
-  CHECK_TEXT(list_fake(&unnamed).name, "short");
+  TEST_ASSERT_EQUAL_INT(77, process.pid);
+  TEST_ASSERT_EQUAL_STRING("a long process name", process.name);
+  TEST_ASSERT_EQUAL_INT(501, process.uid);
+  TEST_ASSERT_EQUAL_STRING("short", list_fake(&unnamed).name);
 }
 
 static void falls_back_to_short_info(void)
@@ -257,18 +264,18 @@ static void falls_back_to_short_info(void)
   const FakeProcess restricted = {.short_info = true, .comm = "root daemon"};
   Process process = list_fake(&restricted);
 
-  CHECK_TEXT(process.name, "root daemon");
-  CHECK(process.has_uid);
-  CHECK_INT(process.uid, 0);
-  CHECK(!process.has_usage);
-  CHECK_INT(process.state, '?');
+  TEST_ASSERT_EQUAL_STRING("root daemon", process.name);
+  TEST_ASSERT_TRUE(process.has_uid);
+  TEST_ASSERT_EQUAL_INT(0, process.uid);
+  TEST_ASSERT_FALSE(process.has_usage);
+  TEST_ASSERT_EQUAL_CHAR('?', process.state);
 }
 
 static void skips_processes_that_already_exited(void)
 {
   const FakeProcess gone = {.full_info = false};
 
-  CHECK_INT(list_fake(&gone).pid, 0);
+  TEST_ASSERT_EQUAL_INT(0, list_fake(&gone).pid);
 }
 
 static void maps_every_state(void)
@@ -281,27 +288,28 @@ static void maps_every_state(void)
       .running_threads = 1,
   };
 
-  CHECK_INT(list_fake(&process).state, 'R');
-  CHECK_INT(list_fake(&process).thread_count, 4);
-  CHECK_INT(list_fake(&process).memory_bytes, 8192);
+  TEST_ASSERT_EQUAL_CHAR('R', list_fake(&process).state);
+  TEST_ASSERT_EQUAL_INT(4, list_fake(&process).thread_count);
+  TEST_ASSERT_EQUAL_UINT64(8192, list_fake(&process).memory_bytes);
   process.running_threads = 0;
-  CHECK_INT(list_fake(&process).state, 'S');
+  TEST_ASSERT_EQUAL_CHAR('S', list_fake(&process).state);
   process.status = SSTOP;
-  CHECK_INT(list_fake(&process).state, 'T');
+  TEST_ASSERT_EQUAL_CHAR('T', list_fake(&process).state);
   process.status = SZOMB;
-  CHECK_INT(list_fake(&process).state, 'Z');
+  TEST_ASSERT_EQUAL_CHAR('Z', list_fake(&process).state);
 }
 
 int main(void)
 {
-  RUN(needs_every_system_constant);
-  RUN(reads_from_the_kernel);
-  RUN(reports_listing_failures);
-  RUN(reports_system_failures);
-  RUN(reports_command_failures);
-  RUN(prefers_the_long_name);
-  RUN(falls_back_to_short_info);
-  RUN(skips_processes_that_already_exited);
-  RUN(maps_every_state);
-  return test_finish("darwin");
+  UNITY_BEGIN();
+  RUN_TEST(needs_every_system_constant);
+  RUN_TEST(reads_from_the_kernel);
+  RUN_TEST(reports_listing_failures);
+  RUN_TEST(reports_system_failures);
+  RUN_TEST(reports_command_failures);
+  RUN_TEST(prefers_the_long_name);
+  RUN_TEST(falls_back_to_short_info);
+  RUN_TEST(skips_processes_that_already_exited);
+  RUN_TEST(maps_every_state);
+  return UNITY_END();
 }

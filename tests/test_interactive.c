@@ -1,10 +1,12 @@
 #include <poll.h>
 #include <signal.h>
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#include <unity.h>
 
 #ifdef __APPLE__
 #include <util.h>
@@ -13,7 +15,6 @@
 #endif
 
 #include "clock.h"
-#include "test.h"
 
 #define TIMEOUT_NS 15000000000ULL
 
@@ -81,7 +82,7 @@ static bool wait_for_exit(int terminal)
 
 static void press(int terminal, const char *keys)
 {
-  CHECK_INT(write(terminal, keys, strlen(keys)), (long long)strlen(keys));
+  TEST_ASSERT_EQUAL_INT(strlen(keys), write(terminal, keys, strlen(keys)));
 }
 
 static void runs_in_a_real_terminal(void)
@@ -98,31 +99,33 @@ static void runs_in_a_real_terminal(void)
     _exit(127);
   }
 
-  CHECK(pid > 0);
-  CHECK(wait_for(terminal, "sampling"));
-  CHECK(wait_for(terminal, "sorted by CPU"));
+  TEST_ASSERT_GREATER_THAN(0, pid);
+  TEST_ASSERT_TRUE(wait_for(terminal, "sampling"));
+  TEST_ASSERT_TRUE(wait_for(terminal, "sorted by CPU"));
   press(terminal, "s");
-  CHECK(wait_for(terminal, "memory"));
+  TEST_ASSERT_TRUE(wait_for(terminal, "memory"));
   press(terminal, "\r");
-  CHECK(wait_for(terminal, "close"));
+  TEST_ASSERT_TRUE(wait_for(terminal, "close"));
   press(terminal, "qq");
+  TEST_ASSERT_TRUE(wait_for(terminal, "\x1b[?1049l"));
 
-  CHECK(wait_for(terminal, "\x1b[?1049l"));
+  bool exited = wait_for_exit(terminal);
 
-  if (!wait_for_exit(terminal))
+  if (!exited)
   {
-    CHECK(false);
     kill(pid, SIGKILL);
   }
 
-  CHECK_INT(waitpid(pid, &status, 0), pid);
-  CHECK(WIFEXITED(status));
-  CHECK_INT(WEXITSTATUS(status), EXIT_SUCCESS);
+  TEST_ASSERT_EQUAL_INT(pid, waitpid(pid, &status, 0));
+  TEST_ASSERT_TRUE(exited);
+  TEST_ASSERT_TRUE(WIFEXITED(status));
+  TEST_ASSERT_EQUAL_INT(EXIT_SUCCESS, WEXITSTATUS(status));
   close(terminal);
 }
 
 int main(void)
 {
-  RUN(runs_in_a_real_terminal);
-  return test_finish("interactive");
+  UNITY_BEGIN();
+  RUN_TEST(runs_in_a_real_terminal);
+  return UNITY_END();
 }

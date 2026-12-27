@@ -1,7 +1,7 @@
 #include <pwd.h>
 #include <unistd.h>
+#include <unity.h>
 
-#include "test.h"
 #include "user.h"
 
 #define UNUSED_UID 3999999999U
@@ -12,10 +12,10 @@ static void finds_the_name_of_a_user(void)
   const struct passwd *entry = getpwuid(getuid());
 
   user_name(getuid(), name, sizeof(name));
-  CHECK(entry != NULL);
-  CHECK_TEXT(name, entry != NULL ? entry->pw_name : "");
+  TEST_ASSERT_NOT_NULL(entry);
+  TEST_ASSERT_EQUAL_STRING(entry != NULL ? entry->pw_name : "", name);
   user_name(0, name, sizeof(name));
-  CHECK_TEXT(name, "root");
+  TEST_ASSERT_EQUAL_STRING("root", name);
 }
 
 static void shows_the_id_of_an_unknown_user(void)
@@ -23,12 +23,13 @@ static void shows_the_id_of_an_unknown_user(void)
   char name[64];
 
   user_name(UNUSED_UID, name, sizeof(name));
-  CHECK_TEXT(name, "3999999999");
+  TEST_ASSERT_EQUAL_STRING("3999999999", name);
 }
 
 int main(void)
 {
-  RUN(finds_the_name_of_a_user);
-  RUN(shows_the_id_of_an_unknown_user);
-  return test_finish("user");
+  UNITY_BEGIN();
+  RUN_TEST(finds_the_name_of_a_user);
+  RUN_TEST(shows_the_id_of_an_unknown_user);
+  return UNITY_END();
 }

@@ -1,7 +1,9 @@
+#include <unity.h>
+
 #include "cli.h"
 #include "support/arguments.h"
+#include "support/assertions.h"
 #include "support/capture.h"
-#include "test.h"
 
 static CliAction parse(const char *line, CliOptions *options)
 {
@@ -20,39 +22,40 @@ static void expect_error(const char *line, const char *message)
   CliAction action = parse(line, &options);
   const char *text = capture_stop();
 
-  CHECK_INT(action, CLI_ERROR);
-  CHECK_CONTAINS(text, message);
+  TEST_ASSERT_EQUAL_INT(CLI_ERROR, action);
+  ASSERT_CONTAINS(message, text);
 }
 
 static void runs_with_defaults(void)
 {
   CliOptions options;
 
-  CHECK_INT(parse("processik", &options), CLI_RUN);
-  CHECK_INT(options.sort_key, SORT_CPU);
-  CHECK(!options.once);
+  TEST_ASSERT_EQUAL_INT(CLI_RUN, parse("processik", &options));
+  TEST_ASSERT_EQUAL_INT(SORT_CPU, options.sort_key);
+  TEST_ASSERT_FALSE(options.once);
 }
 
 static void reads_short_options(void)
 {
   CliOptions options;
 
-  CHECK_INT(parse("processik -o -s memory", &options), CLI_RUN);
-  CHECK_INT(options.sort_key, SORT_MEMORY);
-  CHECK(options.once);
-  CHECK_INT(parse("processik -h", &options), CLI_HELP);
-  CHECK_INT(parse("processik -V", &options), CLI_VERSION);
+  TEST_ASSERT_EQUAL_INT(CLI_RUN, parse("processik -o -s memory", &options));
+  TEST_ASSERT_EQUAL_INT(SORT_MEMORY, options.sort_key);
+  TEST_ASSERT_TRUE(options.once);
+  TEST_ASSERT_EQUAL_INT(CLI_HELP, parse("processik -h", &options));
+  TEST_ASSERT_EQUAL_INT(CLI_VERSION, parse("processik -V", &options));
 }
 
 static void reads_long_options(void)
 {
   CliOptions options;
 
-  CHECK_INT(parse("processik --once --sort=name", &options), CLI_RUN);
-  CHECK_INT(options.sort_key, SORT_NAME);
-  CHECK(options.once);
-  CHECK_INT(parse("processik --help", &options), CLI_HELP);
-  CHECK_INT(parse("processik --version", &options), CLI_VERSION);
+  TEST_ASSERT_EQUAL_INT(CLI_RUN,
+                        parse("processik --once --sort=name", &options));
+  TEST_ASSERT_EQUAL_INT(SORT_NAME, options.sort_key);
+  TEST_ASSERT_TRUE(options.once);
+  TEST_ASSERT_EQUAL_INT(CLI_HELP, parse("processik --help", &options));
+  TEST_ASSERT_EQUAL_INT(CLI_VERSION, parse("processik --version", &options));
 }
 
 static void rejects_bad_usage(void)
@@ -70,27 +73,28 @@ static void prints_every_option_in_the_help(void)
 
   const char *text = capture_stop();
 
-  CHECK_CONTAINS(text, "Usage: processik [options]");
-  CHECK_CONTAINS(text, "--sort");
-  CHECK_CONTAINS(text, "--once");
-  CHECK_CONTAINS(text, "--help");
-  CHECK_CONTAINS(text, "--version");
+  ASSERT_CONTAINS("Usage: processik [options]", text);
+  ASSERT_CONTAINS("--sort", text);
+  ASSERT_CONTAINS("--once", text);
+  ASSERT_CONTAINS("--help", text);
+  ASSERT_CONTAINS("--version", text);
 }
 
 static void prints_the_version(void)
 {
   capture_start(stdout);
   cli_print_version();
-  CHECK_TEXT(capture_stop(), "processik " PROCESSIK_VERSION "\n");
+  TEST_ASSERT_EQUAL_STRING("processik " PROCESSIK_VERSION "\n", capture_stop());
 }
 
 int main(void)
 {
-  RUN(runs_with_defaults);
-  RUN(reads_short_options);
-  RUN(reads_long_options);
-  RUN(rejects_bad_usage);
-  RUN(prints_every_option_in_the_help);
-  RUN(prints_the_version);
-  return test_finish("cli");
+  UNITY_BEGIN();
+  RUN_TEST(runs_with_defaults);
+  RUN_TEST(reads_short_options);
+  RUN_TEST(reads_long_options);
+  RUN_TEST(rejects_bad_usage);
+  RUN_TEST(prints_every_option_in_the_help);
+  RUN_TEST(prints_the_version);
+  return UNITY_END();
 }

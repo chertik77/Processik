@@ -1,10 +1,12 @@
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <unity.h>
 
 #include "support/arguments.h"
+#include "support/assertions.h"
 #include "support/capture.h"
-#include "test.h"
 
 static int terminal;
 
@@ -108,8 +110,8 @@ static void expect_output(const char *line, FILE *stream, int status,
   int actual = run(line);
   const char *text = capture_stop();
 
-  CHECK_INT(actual, status);
-  CHECK_CONTAINS(text, part);
+  TEST_ASSERT_EQUAL_INT(status, actual);
+  ASSERT_CONTAINS(part, text);
 }
 
 static void prints_help_and_version(void)
@@ -117,7 +119,7 @@ static void prints_help_and_version(void)
   reset();
   expect_output("processik --help", stdout, EXIT_SUCCESS, "Usage: processik");
   expect_output("processik --version", stdout, EXIT_SUCCESS, "processik ");
-  CHECK_INT(app_runs, 0);
+  TEST_ASSERT_EQUAL_INT(0, app_runs);
 }
 
 static void points_to_the_help_on_bad_usage(void)
@@ -138,9 +140,9 @@ static void fails_without_a_platform(void)
 static void opens_the_view_in_a_terminal(void)
 {
   reset();
-  CHECK_INT(run("processik --sort name"), EXIT_SUCCESS);
-  CHECK_INT(app_runs, 1);
-  CHECK_INT(app_sort_key, SORT_NAME);
+  TEST_ASSERT_EQUAL_INT(EXIT_SUCCESS, run("processik --sort name"));
+  TEST_ASSERT_EQUAL_INT(1, app_runs);
+  TEST_ASSERT_EQUAL_INT(SORT_NAME, app_sort_key);
 }
 
 static void fails_when_the_terminal_does_not_open(void)
@@ -159,8 +161,8 @@ static void prints_a_snapshot_when_piped(void)
                 "     11    50.0      4.0K  busy\n"
                 "     10    25.0      4.0K  calm\n"
                 "2 processes\n");
-  CHECK_INT(app_runs, 0);
-  CHECK_INT(slept_ms, 1000);
+  TEST_ASSERT_EQUAL_INT(0, app_runs);
+  TEST_ASSERT_EQUAL_INT(1000, slept_ms);
 }
 
 static void prints_a_snapshot_when_asked(void)
@@ -169,7 +171,7 @@ static void prints_a_snapshot_when_asked(void)
   expect_output("processik --once --sort pid", stdout, EXIT_SUCCESS,
                 "     10    25.0      4.0K  calm\n"
                 "     11    50.0      4.0K  busy\n");
-  CHECK_INT(app_runs, 0);
+  TEST_ASSERT_EQUAL_INT(0, app_runs);
 }
 
 static void fails_when_processes_cannot_be_listed(void)
@@ -186,13 +188,14 @@ static void fails_when_processes_cannot_be_listed(void)
 
 int main(void)
 {
-  RUN(prints_help_and_version);
-  RUN(points_to_the_help_on_bad_usage);
-  RUN(fails_without_a_platform);
-  RUN(opens_the_view_in_a_terminal);
-  RUN(fails_when_the_terminal_does_not_open);
-  RUN(prints_a_snapshot_when_piped);
-  RUN(prints_a_snapshot_when_asked);
-  RUN(fails_when_processes_cannot_be_listed);
-  return test_finish("main");
+  UNITY_BEGIN();
+  RUN_TEST(prints_help_and_version);
+  RUN_TEST(points_to_the_help_on_bad_usage);
+  RUN_TEST(fails_without_a_platform);
+  RUN_TEST(opens_the_view_in_a_terminal);
+  RUN_TEST(fails_when_the_terminal_does_not_open);
+  RUN_TEST(prints_a_snapshot_when_piped);
+  RUN_TEST(prints_a_snapshot_when_asked);
+  RUN_TEST(fails_when_processes_cannot_be_listed);
+  return UNITY_END();
 }

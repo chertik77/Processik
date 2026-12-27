@@ -1,5 +1,6 @@
+#include <unity.h>
+
 #include "system.h"
-#include "test.h"
 
 static double percent(unsigned long long busy_before,
                       unsigned long long total_before,
@@ -20,26 +21,27 @@ static double percent(unsigned long long busy_before,
 
 static void divides_busy_by_total_ticks(void)
 {
-  CHECK_NUMBER(percent(100, 1000, 150, 1200), 25.0);
-  CHECK_NUMBER(percent(0, 0, 80, 80), 100.0);
-  CHECK_NUMBER(percent(100, 1000, 100, 1200), 0.0);
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 25.0, percent(100, 1000, 150, 1200));
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 100.0, percent(0, 0, 80, 80));
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 0.0, percent(100, 1000, 100, 1200));
 }
 
 static void reports_zero_when_no_time_passed(void)
 {
-  CHECK_NUMBER(percent(100, 1000, 100, 1000), 0.0);
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 0.0, percent(100, 1000, 100, 1000));
 }
 
 static void reports_zero_when_counters_go_back(void)
 {
-  CHECK_NUMBER(percent(100, 1000, 150, 900), 0.0);
-  CHECK_NUMBER(percent(100, 1000, 50, 1200), 0.0);
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 0.0, percent(100, 1000, 150, 900));
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 0.0, percent(100, 1000, 50, 1200));
 }
 
 int main(void)
 {
-  RUN(divides_busy_by_total_ticks);
-  RUN(reports_zero_when_no_time_passed);
-  RUN(reports_zero_when_counters_go_back);
-  return test_finish("system");
+  UNITY_BEGIN();
+  RUN_TEST(divides_busy_by_total_ticks);
+  RUN_TEST(reports_zero_when_no_time_passed);
+  RUN_TEST(reports_zero_when_counters_go_back);
+  return UNITY_END();
 }
