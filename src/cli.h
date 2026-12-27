@@ -1,7 +1,6 @@
 #ifndef PROCESSIK_CLI_H
 #define PROCESSIK_CLI_H
 
-#include <stdbool.h>
 #include <stdio.h>
 
 #include "sort.h"
@@ -19,7 +18,6 @@ typedef enum CliAction
 typedef struct CliOptions
 {
   SortKey sort_key;
-  bool once;
 } CliOptions;
 
 CliAction cli_parse(int argc, char **argv, CliOptions *options);

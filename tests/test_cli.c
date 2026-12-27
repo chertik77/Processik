@@ -32,16 +32,14 @@ static void runs_with_defaults(void)
 
   TEST_ASSERT_EQUAL_INT(CLI_RUN, parse("processik", &options));
   TEST_ASSERT_EQUAL_INT(SORT_CPU, options.sort_key);
-  TEST_ASSERT_FALSE(options.once);
 }
 
 static void reads_short_options(void)
 {
   CliOptions options;
 
-  TEST_ASSERT_EQUAL_INT(CLI_RUN, parse("processik -o -s memory", &options));
+  TEST_ASSERT_EQUAL_INT(CLI_RUN, parse("processik -s memory", &options));
   TEST_ASSERT_EQUAL_INT(SORT_MEMORY, options.sort_key);
-  TEST_ASSERT_TRUE(options.once);
   TEST_ASSERT_EQUAL_INT(CLI_HELP, parse("processik -h", &options));
   TEST_ASSERT_EQUAL_INT(CLI_VERSION, parse("processik -V", &options));
 }
@@ -50,10 +48,8 @@ static void reads_long_options(void)
 {
   CliOptions options;
 
-  TEST_ASSERT_EQUAL_INT(CLI_RUN,
-                        parse("processik --once --sort=name", &options));
+  TEST_ASSERT_EQUAL_INT(CLI_RUN, parse("processik --sort=name", &options));
   TEST_ASSERT_EQUAL_INT(SORT_NAME, options.sort_key);
-  TEST_ASSERT_TRUE(options.once);
   TEST_ASSERT_EQUAL_INT(CLI_HELP, parse("processik --help", &options));
   TEST_ASSERT_EQUAL_INT(CLI_VERSION, parse("processik --version", &options));
 }
@@ -63,6 +59,7 @@ static void rejects_bad_usage(void)
   expect_error("processik --sort size", "invalid sort key 'size'");
   expect_error("processik --sort", "sort");
   expect_error("processik --bogus", "bogus");
+  expect_error("processik --once", "once");
   expect_error("processik extra", "unexpected argument 'extra'");
 }
 
@@ -75,7 +72,6 @@ static void prints_every_option_in_the_help(void)
 
   ASSERT_CONTAINS("Usage: processik [options]", text);
   ASSERT_CONTAINS("--sort", text);
-  ASSERT_CONTAINS("--once", text);
   ASSERT_CONTAINS("--help", text);
   ASSERT_CONTAINS("--version", text);
 }

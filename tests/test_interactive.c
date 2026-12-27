@@ -1,3 +1,4 @@
+#include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
 #include <stdbool.h>
@@ -85,28 +86,45 @@ static void press(int terminal, const char *keys)
   TEST_ASSERT_EQUAL_INT(strlen(keys), write(terminal, keys, strlen(keys)));
 }
 
-static void runs_in_a_real_terminal(void)
+static void discard(int fd)
+{
+  int nowhere = open("/dev/null", O_WRONLY);
+
+  if (nowhere >= 0)
+  {
+    dup2(nowhere, fd);
+    close(nowhere);
+  }
+}
+
+static pid_t start(int *terminal, bool piped)
 {
   struct winsize size = {.ws_row = 40, .ws_col = 120};
-  int terminal = -1;
-  int status = 0;
-  pid_t pid = forkpty(&terminal, NULL, NULL, &size);
+  pid_t pid = forkpty(terminal, NULL, NULL, &size);
 
   if (pid == 0)
   {
+    if (piped)
+    {
+      discard(STDOUT_FILENO);
+    }
+
     setenv("TERM", "xterm-256color", 1);
     execl(PROCESSIK_BIN, PROCESSIK_BIN, (char *)NULL);
     _exit(127);
   }
 
+  output_length = 0;
+  output_seen = 0;
+  output[0] = '\0';
   TEST_ASSERT_GREATER_THAN(0, pid);
-  TEST_ASSERT_TRUE(wait_for(terminal, "sampling"));
-  TEST_ASSERT_TRUE(wait_for(terminal, "sorted by CPU"));
-  press(terminal, "s");
-  TEST_ASSERT_TRUE(wait_for(terminal, "memory"));
-  press(terminal, "\r");
-  TEST_ASSERT_TRUE(wait_for(terminal, "close"));
-  press(terminal, "qq");
+  return pid;
+}
+
+static void expect_clean_exit(pid_t pid, int terminal)
+{
+  int status = 0;
+
   TEST_ASSERT_TRUE(wait_for(terminal, "\x1b[?1049l"));
 
   bool exited = wait_for_exit(terminal);
@@ -123,9 +141,54 @@ static void runs_in_a_real_terminal(void)
   close(terminal);
 }
 
+static void runs_in_a_real_terminal(void)
+{
+  int terminal = -1;
+  pid_t pid = start(&terminal, false);
+
+  TEST_ASSERT_TRUE(wait_for(terminal, "sampling"));
+  TEST_ASSERT_TRUE(wait_for(terminal, "sorted by CPU"));
+  press(terminal, "s");
+  TEST_ASSERT_TRUE(wait_for(terminal, "memory"));
+  press(terminal, "\r");
+  TEST_ASSERT_TRUE(wait_for(terminal, "close"));
+  press(terminal, "qq");
+  expect_clean_exit(pid, terminal);
+}
+
+static void shows_the_view_when_the_output_is_piped(void)
+{
+  int terminal = -1;
+  pid_t pid = start(&terminal, true);
+
+  TEST_ASSERT_TRUE(wait_for(terminal, "sorted by CPU"));
+  press(terminal, "q");
+  expect_clean_exit(pid, terminal);
+}
+
+static void fails_without_a_terminal(void)
+{
+  int status = 0;
+  pid_t pid = fork();
+
+  if (pid == 0)
+  {
+    setsid();
+    discard(STDERR_FILENO);
+    execl(PROCESSIK_BIN, PROCESSIK_BIN, (char *)NULL);
+    _exit(127);
+  }
+
+  TEST_ASSERT_EQUAL_INT(pid, waitpid(pid, &status, 0));
+  TEST_ASSERT_TRUE(WIFEXITED(status));
+  TEST_ASSERT_EQUAL_INT(EXIT_FAILURE, WEXITSTATUS(status));
+}
+
 int main(void)
 {
   UNITY_BEGIN();
   RUN_TEST(runs_in_a_real_terminal);
+  RUN_TEST(shows_the_view_when_the_output_is_piped);
+  RUN_TEST(fails_without_a_terminal);
   return UNITY_END();
 }

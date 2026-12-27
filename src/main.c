@@ -1,47 +1,9 @@
 #include <stdio.h>
 #include <stdlib.h>
-#include <unistd.h>
 
 #include "cli.h"
-#include "clock.h"
 #include "platform/platform.h"
-#include "process.h"
-#include "sort.h"
-#include "table.h"
 #include "ui/app.h"
-
-static int print_snapshot(SortKey sort_key)
-{
-  ProcessList before = {NULL, 0};
-  ProcessList after = {NULL, 0};
-  unsigned long long started = clock_now_ns();
-
-  if (platform_list_processes(&before) != 0)
-  {
-    perror("processik: failed to list processes");
-    process_list_free(&before);
-    return EXIT_FAILURE;
-  }
-
-  clock_sleep_ms(1000);
-
-  unsigned long long elapsed = clock_now_ns() - started;
-
-  if (platform_list_processes(&after) != 0)
-  {
-    perror("processik: failed to list processes");
-    process_list_free(&before);
-    process_list_free(&after);
-    return EXIT_FAILURE;
-  }
-
-  process_list_measure_cpu(&after, &before, elapsed);
-  process_list_sort(&after, sort_key);
-  table_print(&after);
-  process_list_free(&before);
-  process_list_free(&after);
-  return EXIT_SUCCESS;
-}
 
 int main(int argc, char **argv)
 {
@@ -70,11 +32,6 @@ int main(int argc, char **argv)
   {
     fprintf(stderr, "processik: failed to initialise the platform\n");
     return EXIT_FAILURE;
-  }
-
-  if (options.once || !isatty(STDOUT_FILENO))
-  {
-    return print_snapshot(options.sort_key);
   }
 
   if (app_run(options.sort_key) != 0)

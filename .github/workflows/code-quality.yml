@@ -63,13 +63,10 @@ jobs:
         if: runner.os == 'macOS'
         run: make coverage
 
-      - name: Run
+      - name: Check the Command Line
         run: |
-          ./build/processik
           ./build/processik --version
           ./build/processik --help
-          ./build/processik --sort memory
-          ./build/processik -s name
           status=0
           ./build/processik --bogus || status=$?
           test "$status" -eq 2
@@ -77,15 +74,10 @@ jobs:
           ./build/processik --sort size || status=$?
           test "$status" -eq 2
 
-      - name: Run with Sanitizers
-        run: |
-          make debug CC=${{ matrix.cc }}
-          ./build/debug/processik
-
       - name: Install and Uninstall
         run: |
           make install CC=${{ matrix.cc }} DESTDIR="$RUNNER_TEMP/stage"
-          "$RUNNER_TEMP/stage/usr/local/bin/processik" > /dev/null
+          "$RUNNER_TEMP/stage/usr/local/bin/processik" --version
           make uninstall DESTDIR="$RUNNER_TEMP/stage"
           test ! -e "$RUNNER_TEMP/stage/usr/local/bin/processik"
 

@@ -61,9 +61,9 @@ your machine and how much CPU and memory each process uses, on macOS and Linux.
   protected, and errors such as missing permissions are shown in the header.
 
 - **CPU Usage:**
-  Measured the way htop does it: two samples of each process's CPU time one
-  second apart, divided by the time that passed. Reported per core, so a
-  process busy on two cores shows 200%.
+  Measured the way htop does it: the CPU time a process used since the last
+  refresh, divided by the time that passed. Reported per core, so a process
+  busy on two cores shows 200%.
 
 - **Memory Usage:**
   Resident memory — the RAM a process actually occupies — shown in
@@ -110,22 +110,19 @@ Remove it again with `make uninstall` (using the same `PREFIX`).
 ```
 Usage: processik [options]
 
-Show running processes with their CPU and memory usage.
-Opens an interactive view in a terminal, or prints a table when
-the output is piped.
+Show running processes with their CPU and memory usage in an
+interactive view.
 
 Options:
   -s, --sort KEY  Sort by cpu (default), memory, pid or name
-  -o, --once      Print one snapshot as a table and exit
   -h, --help      Show this help and exit
   -V, --version   Show the version and exit
 ```
 
 ```sh
-processik                 # interactive view, busiest processes first
+processik                 # busiest processes first
 processik --sort memory   # start sorted by memory
-processik --once -s name  # print one alphabetical snapshot
-processik | head          # piped output is always a snapshot
+processik -s name         # start in alphabetical order
 ```
 
 | Key                     | Action                                   |
@@ -142,7 +139,7 @@ processik | head          # piped output is always a snapshot
 | `q` or `Esc`            | Quit, or close a panel, dialog or search |
 
 On macOS the kernel only reports CPU and memory for your own processes, so
-other users' processes show `—` (or `-` in a snapshot). Run `sudo processik` to see everything. Linux
+other users' processes show `—`. Run `sudo processik` to see everything. Linux
 shows every process without extra permissions.
 
 ## Development
@@ -171,7 +168,7 @@ so the Linux code is tested on macOS too.
 
 ```
 src/
-├── main.c           entry point: interactive view or snapshot
+├── main.c           entry point
 ├── cli.c            command-line options
 ├── process.c        process model and CPU usage
 ├── system.c         system-wide CPU usage
@@ -181,7 +178,6 @@ src/
 ├── history.c        ring buffer of recent CPU and memory samples
 ├── command.c        joining a process's arguments into one line
 ├── user.c           user names from user IDs
-├── table.c          snapshot table output
 ├── format.c         human-readable sizes
 ├── clock.c          monotonic time and sleeping
 ├── platform/
