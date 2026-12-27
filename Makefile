@@ -63,6 +63,14 @@ ifeq ($(shell command -v clang-tidy),)
   CLANG_TIDY = /opt/homebrew/opt/llvm/bin/clang-tidy
 endif
 
+LLVM_COV      = llvm-cov
+LLVM_PROFDATA = llvm-profdata
+
+ifeq ($(UNAME),Darwin)
+  LLVM_COV      = xcrun llvm-cov
+  LLVM_PROFDATA = xcrun llvm-profdata
+endif
+
 TIDY_FLAGS = -std=c17 $(WARNINGS) $(CPPFLAGS) $(TEST_DEFINES) \
              -D_FORTIFY_SOURCE=0
 
@@ -115,6 +123,28 @@ run-tests: $(BIN) $(TESTS)
 	for test in $(TESTS); do $$test || failed=1; done; \
 	exit $$failed
 
+COVERAGE_BUILD = BUILD=$(BUILD)/coverage \
+	OPTFLAGS="-O0 -g -fprofile-instr-generate -fcoverage-mapping -D_FORTIFY_SOURCE=0" \
+	LDFLAGS="-fprofile-instr-generate"
+
+PROFILES     = $(BUILD)/profiles
+PROFILE      = $(BUILD)/coverage.profdata
+REPORT       = $(BUILD)/coverage.txt
+REPORT_FLAGS = $(BIN) $(TESTS:%=-object %) -instr-profile=$(PROFILE) \
+               -ignore-filename-regex="(tests|vendor)/"
+
+coverage:
+	@$(MAKE) $(COVERAGE_BUILD) run-coverage
+
+run-coverage: $(BIN) $(TESTS)
+	@rm -rf $(PROFILES)
+	@LLVM_PROFILE_FILE=$(PROFILES)/%p.profraw $(MAKE) run-tests
+	@$(LLVM_PROFDATA) merge -sparse $(PROFILES)/*.profraw -o $(PROFILE)
+	@$(LLVM_COV) show $(REPORT_FLAGS) -show-instantiations=false \
+		-format=html -output-dir=$(BUILD)/html
+	@$(LLVM_COV) report $(REPORT_FLAGS) | tee $(REPORT)
+	@awk '/^TOTAL/ { exit $$7 != "100.00%" || $$10 != "100.00%" }' $(REPORT)
+
 install: $(BIN)
 	install -d $(BINDIR)
 	install -m 755 $(BIN) $(BINDIR)/processik
@@ -134,4 +164,4 @@ check: lint $(BIN)
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all run debug test run-tests install uninstall format lint check clean
+.PHONY: all run debug test run-tests coverage run-coverage install uninstall format lint check clean
