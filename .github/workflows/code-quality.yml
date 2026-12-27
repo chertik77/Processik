@@ -59,6 +59,10 @@ jobs:
       - name: Test with Sanitizers
         run: make test CC=${{ matrix.cc }}
 
+      - name: Require Full Coverage
+        if: runner.os == 'macOS'
+        run: make coverage
+
       - name: Run
         run: |
           ./build/processik
