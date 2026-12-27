@@ -36,9 +36,9 @@ your machine and how much CPU and memory each process uses, on macOS and Linux.
 - **Interactive View:**
   A live dashboard in the terminal, styled after shadcn/ui's zinc theme:
   system CPU with a usage history sparkline, memory in use, process counts and
-  a scrollable process table that refreshes every 1.5 seconds and keeps your
-  selection on the same process. Falls back to 256 colours when the terminal
-  has no true colour.
+  a scrollable process table that refreshes every 1.5 seconds. It stays at the
+  top until you choose a process, then keeps your selection on it. Falls back to
+  256 colours when the terminal has no true colour.
 
 - **Process Listing:**
   Every running process with its PID and name, read straight from the

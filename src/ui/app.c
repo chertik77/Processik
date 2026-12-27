@@ -34,6 +34,7 @@ typedef struct App
   ControlAction pending_action;
   char pending_name[PROCESS_NAME_SIZE];
   int visible_capacity;
+  bool following;
   bool running;
 } App;
 
@@ -102,11 +103,17 @@ static void update_visible(App *app)
   }
 }
 
+static void return_to_top(App *app)
+{
+  app->following = app->view.detail_open;
+  app->view.selected = 0;
+  app->view.scroll = 0;
+}
+
 static void apply_query(App *app)
 {
   update_visible(app);
-  app->view.selected = 0;
-  app->view.scroll = 0;
+  return_to_top(app);
 }
 
 static const char *error_text(int error)
@@ -170,9 +177,9 @@ static void sample(App *app)
   process_list_sort(&app->processes, app->view.sort_key);
   update_visible(app);
 
-  if (was_loading)
+  if (was_loading || !app->following)
   {
-    app->view.selected = 0;
+    return_to_top(app);
     return;
   }
 
@@ -201,6 +208,7 @@ static void move_selection(App *app, int delta)
   }
 
   app->view.selected = selected;
+  app->following = true;
 }
 
 static void cycle_sort(App *app)
@@ -208,8 +216,7 @@ static void cycle_sort(App *app)
   app->view.sort_key = sort_key_next(app->view.sort_key);
   process_list_sort(&app->processes, app->view.sort_key);
   update_visible(app);
-  app->view.selected = 0;
-  app->view.scroll = 0;
+  return_to_top(app);
 }
 
 static void toggle_pause(App *app)
@@ -220,6 +227,8 @@ static void toggle_pause(App *app)
   {
     return;
   }
+
+  app->following = true;
 
   bool paused = process->state == 'T';
   const char *verb = paused ? "resume" : "pause";
@@ -249,6 +258,8 @@ static void ask_to_end(App *app, ControlAction action)
   {
     return;
   }
+
+  app->following = true;
 
   bool force = action == CONTROL_KILL;
 
@@ -410,7 +421,7 @@ static bool handle_move_key(App *app, const struct tb_event *event)
   }
   else if (ch == 'g' || key == TB_KEY_HOME)
   {
-    move_selection(app, -all);
+    return_to_top(app);
   }
   else if (ch == 'G' || key == TB_KEY_END)
   {
@@ -474,6 +485,7 @@ static void handle_key(App *app, const struct tb_event *event)
   {
     app->view.detail_open = selected_process(app) != NULL;
     app->view.detail_pid = -1;
+    app->following = app->view.detail_open;
   }
   else if (ch == 'p')
   {

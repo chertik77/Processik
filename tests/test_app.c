@@ -404,6 +404,90 @@ static void follows_the_selected_process(void)
   finish(&app);
 }
 
+static void put_a_process_on_top(App *app)
+{
+  world[WORLD_SIZE - 1].pid = 50;
+  sample_later(app);
+}
+
+static void stays_at_the_top_until_a_process_is_chosen(void)
+{
+  App app;
+
+  start(&app);
+  TEST_ASSERT_EQUAL_INT(100, selected_pid(&app));
+  put_a_process_on_top(&app);
+  TEST_ASSERT_EQUAL_INT(0, app.view.selected);
+  TEST_ASSERT_EQUAL_INT(50, selected_pid(&app));
+  finish(&app);
+}
+
+static void ignores_a_choice_made_while_loading(void)
+{
+  App app;
+
+  start_loading(&app);
+  press(&app, 'j');
+  press_key(&app, TB_KEY_ENTER);
+  sample_later(&app);
+  put_a_process_on_top(&app);
+  TEST_ASSERT_EQUAL_INT(50, selected_pid(&app));
+  finish(&app);
+}
+
+static void follows_a_process_after_an_action(void)
+{
+  const uint32_t actions[] = {'p', 'x', 'X'};
+
+  for (int i = 0; i < 3; i++)
+  {
+    App app;
+
+    start(&app);
+    press(&app, actions[i]);
+    put_a_process_on_top(&app);
+    TEST_ASSERT_EQUAL_INT(100, selected_pid(&app));
+    finish(&app);
+  }
+}
+
+static void returns_to_the_top_after_a_jump_or_a_search(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'j');
+  press(&app, 'g');
+  put_a_process_on_top(&app);
+  TEST_ASSERT_EQUAL_INT(50, selected_pid(&app));
+  press(&app, 'j');
+  press(&app, '/');
+  type_text(&app, "a");
+  press_key(&app, TB_KEY_ENTER);
+  TEST_ASSERT_EQUAL_INT(100, selected_pid(&app));
+  world[1].pid = 60;
+  sample_later(&app);
+  TEST_ASSERT_EQUAL_INT(60, selected_pid(&app));
+  finish(&app);
+}
+
+static void keeps_the_process_while_details_are_open(void)
+{
+  App app;
+
+  start(&app);
+  press_key(&app, TB_KEY_ENTER);
+  put_a_process_on_top(&app);
+  TEST_ASSERT_EQUAL_INT(100, selected_pid(&app));
+  press(&app, 'g');
+  TEST_ASSERT_EQUAL_INT(50, selected_pid(&app));
+  press(&app, 'q');
+  world[1].pid = 20;
+  sample_later(&app);
+  TEST_ASSERT_EQUAL_INT(50, selected_pid(&app));
+  finish(&app);
+}
+
 static void stays_in_the_list_when_processes_exit(void)
 {
   App app;
@@ -828,6 +912,11 @@ int main(void)
   RUN_TEST(drops_the_oldest_cpu_history);
   RUN_TEST(moves_the_selection);
   RUN_TEST(follows_the_selected_process);
+  RUN_TEST(stays_at_the_top_until_a_process_is_chosen);
+  RUN_TEST(ignores_a_choice_made_while_loading);
+  RUN_TEST(follows_a_process_after_an_action);
+  RUN_TEST(returns_to_the_top_after_a_jump_or_a_search);
+  RUN_TEST(keeps_the_process_while_details_are_open);
   RUN_TEST(stays_in_the_list_when_processes_exit);
   RUN_TEST(selects_the_next_process_when_one_exits);
   RUN_TEST(cycles_the_sort_and_returns_to_the_top);
