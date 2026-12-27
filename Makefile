@@ -15,7 +15,7 @@ DEPFLAGS  = -MMD -MP
 
 UNAME = $(shell uname -s)
 
-VERSION   = 0.1.0
+VERSION   = 1.1.0
 CPPFLAGS += -DPROCESSIK_VERSION=\"$(VERSION)\"
 
 BUILD = build
