@@ -1,0 +1,857 @@
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <termbox2.h>
+
+#include "test.h"
+
+static bool realloc_fails;
+
+#define realloc(memory, size) (realloc_fails ? NULL : realloc(memory, size))
+
+#include "../src/ui/app.c"
+
+#undef realloc
+
+#define SECOND      1000000000ULL
+#define MILLISECOND 1000000ULL
+#define WORLD_SIZE  5
+#define PAGE_SIZE   3
+#define IDLE_FRAMES 20
+
+static const char *const names[WORLD_SIZE] = {
+    "alpha", "bravo", "charlie", "delta", "echo",
+};
+
+static Process world[WORLD_SIZE];
+static int world_count;
+static bool list_fails;
+static bool system_fails;
+static bool command_fails;
+static int command_reads;
+static int samples;
+static unsigned long long now_ns;
+
+static pid_t sent_pid;
+static ControlAction sent_action;
+static int send_result;
+
+static int init_result;
+static int output_mode;
+static bool draws_truecolor;
+static int shutdowns;
+
+static const struct tb_event *script;
+static int script_length;
+static int script_position;
+static int idle_frames;
+
+static int draws;
+static bool saw_loading;
+static bool saw_notice;
+static char last_notice[VIEW_NOTICE_SIZE];
+static char last_user[32];
+
+unsigned long long clock_now_ns(void)
+{
+  return now_ns;
+}
+
+int platform_list_processes(ProcessList *list)
+{
+  if (list_fails)
+  {
+    return -1;
+  }
+
+  list->items = calloc(WORLD_SIZE, sizeof(Process));
+
+  if (list->items == NULL)
+  {
+    return -1;
+  }
+
+  memcpy(list->items, world, sizeof(world));
+  list->count = world_count;
+  samples++;
+  return 0;
+}
+
+int platform_read_system(SystemStats *stats)
+{
+  if (system_fails)
+  {
+    return -1;
+  }
+
+  memset(stats, 0, sizeof(*stats));
+  stats->cpu_busy_ticks = (unsigned long long)samples * 25;
+  stats->cpu_total_ticks = (unsigned long long)samples * 100;
+  stats->cpu_count = 8;
+  return 0;
+}
+
+int platform_read_command(pid_t pid, char *out, size_t out_size)
+{
+  command_reads++;
+
+  if (command_fails)
+  {
+    return -1;
+  }
+
+  snprintf(out, out_size, "/bin/%d", pid);
+  return 0;
+}
+
+void user_name(uid_t uid, char *out, size_t out_size)
+{
+  snprintf(out, out_size, "user%u", (unsigned int)uid);
+}
+
+bool control_is_protected(pid_t pid)
+{
+  return pid == 100;
+}
+
+int control_send(pid_t pid, ControlAction action)
+{
+  sent_pid = pid;
+  sent_action = action;
+  return send_result;
+}
+
+const char *control_signal_name(ControlAction action)
+{
+  return action == CONTROL_KILL ? "SIGKILL" : "SIGTERM";
+}
+
+void draw_set_truecolor(bool enabled)
+{
+  draws_truecolor = enabled;
+}
+
+int view_page_size(void)
+{
+  return PAGE_SIZE;
+}
+
+void view_draw(ViewState *state)
+{
+  draws++;
+
+  if (state->loading)
+  {
+    saw_loading = true;
+  }
+
+  if (state->notice[0] != '\0')
+  {
+    saw_notice = true;
+  }
+
+  snprintf(last_notice, sizeof(last_notice), "%s", state->notice);
+  snprintf(last_user, sizeof(last_user), "%s", state->detail_user);
+}
+
+int tb_init(void)
+{
+  return init_result;
+}
+
+int tb_set_output_mode(int mode)
+{
+  output_mode = mode;
+  return TB_OK;
+}
+
+int tb_shutdown(void)
+{
+  shutdowns++;
+  return TB_OK;
+}
+
+int tb_peek_event(struct tb_event *event, int timeout_ms)
+{
+  if (idle_frames < IDLE_FRAMES)
+  {
+    idle_frames++;
+    now_ns += (unsigned long long)timeout_ms * MILLISECOND;
+    return TB_ERR_NO_EVENT;
+  }
+
+  idle_frames = 0;
+
+  if (script_position < script_length)
+  {
+    *event = script[script_position];
+    script_position++;
+    return TB_OK;
+  }
+
+  memset(event, 0, sizeof(*event));
+  event->type = TB_EVENT_KEY;
+  event->key = TB_KEY_CTRL_C;
+  return TB_OK;
+}
+
+static void reset(void)
+{
+  memset(world, 0, sizeof(world));
+
+  for (int i = 0; i < WORLD_SIZE; i++)
+  {
+    world[i].pid = (i + 1) * 100;
+    world[i].state = 'S';
+    world[i].has_uid = true;
+    world[i].uid = 501;
+    world[i].has_usage = true;
+    world[i].memory_bytes = (unsigned long long)(WORLD_SIZE - i) * 1024;
+    snprintf(world[i].name, sizeof(world[i].name), "%s", names[i]);
+  }
+
+  world_count = WORLD_SIZE;
+  realloc_fails = false;
+  list_fails = false;
+  system_fails = false;
+  command_fails = false;
+  command_reads = 0;
+  samples = 0;
+  now_ns = SECOND;
+  sent_pid = 0;
+  send_result = 0;
+  init_result = TB_OK;
+  shutdowns = 0;
+  script_length = 0;
+  script_position = 0;
+  idle_frames = 0;
+  draws = 0;
+  saw_loading = false;
+  saw_notice = false;
+}
+
+static void sample_later(App *app)
+{
+  now_ns += SECOND;
+  sample(app);
+}
+
+static void start_loading(App *app)
+{
+  reset();
+  memset(app, 0, sizeof(*app));
+  app->view.processes = &app->processes;
+  app->view.sort_key = SORT_PID;
+  app->view.loading = true;
+  app->running = true;
+  sample(app);
+}
+
+static void start(App *app)
+{
+  start_loading(app);
+  sample_later(app);
+}
+
+static void finish(App *app)
+{
+  process_list_free(&app->processes);
+  free(app->view.visible);
+}
+
+static void press(App *app, uint32_t ch)
+{
+  struct tb_event event = {.type = TB_EVENT_KEY, .ch = ch};
+
+  handle_key(app, &event);
+}
+
+static void press_key(App *app, uint16_t key)
+{
+  struct tb_event event = {.type = TB_EVENT_KEY, .key = key};
+
+  handle_key(app, &event);
+}
+
+static void type_text(App *app, const char *text)
+{
+  for (int i = 0; text[i] != '\0'; i++)
+  {
+    press(app, (uint32_t)text[i]);
+  }
+}
+
+static pid_t selected_pid(App *app)
+{
+  const Process *process = selected_process(app);
+
+  return process != NULL ? process->pid : -1;
+}
+
+static void loads_until_the_second_sample(void)
+{
+  App app;
+
+  start_loading(&app);
+  CHECK(app.view.loading);
+  CHECK_INT(selected_pid(&app), -1);
+  sample_later(&app);
+  CHECK(!app.view.loading);
+  CHECK_INT(selected_pid(&app), 100);
+  CHECK_INT(app.view.history_count, 1);
+  CHECK_NUMBER(app.view.cpu_history[0], 25.0);
+  finish(&app);
+}
+
+static void ignores_actions_while_loading(void)
+{
+  App app;
+
+  start_loading(&app);
+  press(&app, '/');
+  press(&app, 'p');
+  press(&app, 'x');
+  press_key(&app, TB_KEY_ENTER);
+  CHECK(!app.view.searching);
+  CHECK(!app.view.dialog.open);
+  CHECK(!app.view.detail_open);
+  CHECK_INT(sent_pid, 0);
+  finish(&app);
+}
+
+static void keeps_the_last_list_when_sampling_fails(void)
+{
+  App app;
+
+  start(&app);
+  list_fails = true;
+  sample_later(&app);
+  CHECK_INT(app.processes.count, WORLD_SIZE);
+  list_fails = false;
+  system_fails = true;
+  sample_later(&app);
+  CHECK_INT(app.processes.count, WORLD_SIZE);
+  CHECK_INT(app.view.history_count, 1);
+  finish(&app);
+}
+
+static void shows_nothing_when_memory_runs_out(void)
+{
+  App app;
+
+  reset();
+  realloc_fails = true;
+  memset(&app, 0, sizeof(app));
+  sample(&app);
+  CHECK_INT(app.view.visible_count, 0);
+  CHECK_INT(selected_pid(&app), -1);
+  finish(&app);
+}
+
+static void drops_the_oldest_cpu_history(void)
+{
+  App app;
+
+  start(&app);
+
+  for (int i = 0; i < VIEW_HISTORY_SIZE; i++)
+  {
+    push_history(&app.view, i);
+  }
+
+  CHECK_INT(app.view.history_count, VIEW_HISTORY_SIZE);
+  CHECK_NUMBER(app.view.cpu_history[0], 0.0);
+  CHECK_NUMBER(app.view.cpu_history[VIEW_HISTORY_SIZE - 1],
+               VIEW_HISTORY_SIZE - 1);
+  finish(&app);
+}
+
+static void moves_the_selection(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'j');
+  press_key(&app, TB_KEY_ARROW_DOWN);
+  CHECK_INT(app.view.selected, 2);
+  press(&app, 'k');
+  press_key(&app, TB_KEY_ARROW_UP);
+  CHECK_INT(app.view.selected, 0);
+  press_key(&app, TB_KEY_ARROW_UP);
+  CHECK_INT(app.view.selected, 0);
+  press_key(&app, TB_KEY_PGDN);
+  CHECK_INT(app.view.selected, PAGE_SIZE);
+  press_key(&app, TB_KEY_PGDN);
+  CHECK_INT(app.view.selected, WORLD_SIZE - 1);
+  press_key(&app, TB_KEY_PGUP);
+  CHECK_INT(app.view.selected, WORLD_SIZE - 1 - PAGE_SIZE);
+  press(&app, 'G');
+  CHECK_INT(app.view.selected, WORLD_SIZE - 1);
+  press(&app, 'g');
+  CHECK_INT(app.view.selected, 0);
+  press_key(&app, TB_KEY_END);
+  CHECK_INT(app.view.selected, WORLD_SIZE - 1);
+  press_key(&app, TB_KEY_HOME);
+  CHECK_INT(app.view.selected, 0);
+  finish(&app);
+}
+
+static void follows_the_selected_process(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'j');
+  press(&app, 'j');
+  CHECK_INT(selected_pid(&app), 300);
+  world[0].pid = 900;
+  sample_later(&app);
+  CHECK_INT(selected_pid(&app), 300);
+  CHECK_INT(app.view.selected, 1);
+  finish(&app);
+}
+
+static void stays_in_the_list_when_processes_exit(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'G');
+  world_count = 2;
+  sample_later(&app);
+  CHECK_INT(app.view.selected, 1);
+  CHECK_INT(selected_pid(&app), 200);
+  world_count = 0;
+  sample_later(&app);
+  CHECK_INT(app.view.selected, 0);
+  CHECK_INT(selected_pid(&app), -1);
+  finish(&app);
+}
+
+static void selects_the_next_process_when_one_exits(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'j');
+  world[1].pid = 900;
+  sample_later(&app);
+  CHECK_INT(app.view.selected, 1);
+  CHECK_INT(selected_pid(&app), 300);
+  finish(&app);
+}
+
+static void cycles_the_sort_and_returns_to_the_top(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'G');
+  app.view.scroll = 2;
+  press(&app, 's');
+  CHECK_INT(app.view.sort_key, SORT_NAME);
+  CHECK_INT(app.view.selected, 0);
+  CHECK_INT(app.view.scroll, 0);
+  press(&app, 's');
+  press(&app, 's');
+  CHECK_INT(app.view.sort_key, SORT_MEMORY);
+  CHECK_INT(selected_pid(&app), 100);
+  finish(&app);
+}
+
+static void pauses_and_resumes(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'j');
+  press(&app, 'p');
+  CHECK_INT(sent_pid, 200);
+  CHECK_INT(sent_action, CONTROL_PAUSE);
+  CHECK_TEXT(app.view.notice, "Paused bravo (PID 200)");
+  CHECK(!app.view.notice_is_error);
+  press(&app, 'p');
+  CHECK_INT(sent_action, CONTROL_RESUME);
+  CHECK_TEXT(app.view.notice, "Resumed bravo (PID 200)");
+  finish(&app);
+}
+
+static void explains_why_a_pause_failed(void)
+{
+  App app;
+
+  start(&app);
+  send_result = CONTROL_PROTECTED;
+  press(&app, 'p');
+  CHECK_TEXT(app.view.notice, "Can't pause alpha: protected process");
+  CHECK(app.view.notice_is_error);
+  send_result = EPERM;
+  app.processes.items[0].state = 'T';
+  press(&app, 'p');
+  CHECK_CONTAINS(app.view.notice, "Can't resume alpha: ");
+  CHECK_CONTAINS(app.view.notice, strerror(EPERM));
+  finish(&app);
+}
+
+static void terminates_after_a_confirmation(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'j');
+  press(&app, 'x');
+  CHECK(app.view.dialog.open);
+  CHECK_TEXT(app.view.dialog.title, "Terminate this process?");
+  CHECK_TEXT(app.view.dialog.message, "bravo (PID 200) will receive SIGTERM.");
+  CHECK_TEXT(app.view.dialog.confirm, "Terminate");
+  CHECK_INT(sent_pid, 0);
+  press(&app, 'y');
+  CHECK(!app.view.dialog.open);
+  CHECK_INT(sent_pid, 200);
+  CHECK_INT(sent_action, CONTROL_TERMINATE);
+  CHECK_TEXT(app.view.notice, "Sent SIGTERM to bravo (PID 200)");
+  CHECK_INT(app.next_sample_at, now_ns + AFTER_SIGNAL_NS);
+  finish(&app);
+}
+
+static void kills_after_a_confirmation(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'j');
+  press(&app, 'X');
+  CHECK_TEXT(app.view.dialog.title, "Force kill this process?");
+  CHECK_TEXT(app.view.dialog.confirm, "Kill");
+  press_key(&app, TB_KEY_ENTER);
+  CHECK_INT(sent_action, CONTROL_KILL);
+  CHECK_TEXT(app.view.notice, "Sent SIGKILL to bravo (PID 200)");
+  finish(&app);
+}
+
+static void keeps_the_target_while_the_dialog_is_open(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'j');
+  press(&app, 'x');
+  world_count = 1;
+  sample_later(&app);
+  press(&app, 'y');
+  CHECK_INT(sent_pid, 200);
+  finish(&app);
+}
+
+static void explains_why_ending_failed(void)
+{
+  App app;
+
+  start(&app);
+  send_result = ESRCH;
+  press(&app, 'j');
+  press(&app, 'x');
+  press(&app, 'y');
+  CHECK_CONTAINS(app.view.notice, "Can't terminate bravo: ");
+  CHECK(app.view.notice_is_error);
+  press(&app, 'X');
+  press(&app, 'y');
+  CHECK_CONTAINS(app.view.notice, "Can't kill bravo: ");
+  finish(&app);
+}
+
+static void refuses_to_end_a_protected_process(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'x');
+  CHECK(!app.view.dialog.open);
+  CHECK_TEXT(app.view.notice, "Can't terminate alpha: protected process");
+  press(&app, 'X');
+  CHECK(!app.view.dialog.open);
+  CHECK_TEXT(app.view.notice, "Can't kill alpha: protected process");
+  CHECK_INT(sent_pid, 0);
+  finish(&app);
+}
+
+static void cancels_the_dialog(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'j');
+  press(&app, 'x');
+  press(&app, 'z');
+  CHECK(app.view.dialog.open);
+  press(&app, 'n');
+  CHECK(!app.view.dialog.open);
+  press(&app, 'x');
+  press(&app, 'q');
+  CHECK(!app.view.dialog.open);
+  press(&app, 'x');
+  press_key(&app, TB_KEY_ESC);
+  CHECK(!app.view.dialog.open);
+  CHECK(app.running);
+  CHECK_INT(sent_pid, 0);
+  press(&app, 'x');
+  press_key(&app, TB_KEY_CTRL_C);
+  CHECK(!app.running);
+  finish(&app);
+}
+
+static void filters_while_typing(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, '/');
+  CHECK(app.view.searching);
+  type_text(&app, "a");
+  CHECK_INT(app.view.visible_count, 4);
+  type_text(&app, "r");
+  CHECK_INT(app.view.visible_count, 1);
+  CHECK_INT(selected_pid(&app), 300);
+  press_key(&app, TB_KEY_BACKSPACE);
+  CHECK_TEXT(app.view.query, "a");
+  press_key(&app, TB_KEY_BACKSPACE2);
+  press_key(&app, TB_KEY_BACKSPACE2);
+  CHECK_TEXT(app.view.query, "");
+  CHECK_INT(app.view.visible_count, WORLD_SIZE);
+  finish(&app);
+}
+
+static void accepts_only_printable_text(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, '/');
+  press_key(&app, TB_KEY_SPACE);
+  press(&app, 0xE9);
+  press_key(&app, TB_KEY_F1);
+  CHECK_TEXT(app.view.query, " ");
+  type_text(&app, "0123456789012345678901234567890123456789");
+  CHECK_INT(strlen(app.view.query), SEARCH_QUERY_SIZE - 1);
+  finish(&app);
+}
+
+static void moves_and_quits_while_searching(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, '/');
+  press_key(&app, TB_KEY_ARROW_DOWN);
+  press_key(&app, TB_KEY_ARROW_DOWN);
+  press_key(&app, TB_KEY_ARROW_UP);
+  CHECK_INT(app.view.selected, 1);
+  press_key(&app, TB_KEY_CTRL_C);
+  CHECK(!app.running);
+  finish(&app);
+}
+
+static void keeps_the_filter_until_escape(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, '/');
+  type_text(&app, "echo");
+  press_key(&app, TB_KEY_ENTER);
+  CHECK(!app.view.searching);
+  sample_later(&app);
+  CHECK_INT(app.view.visible_count, 1);
+  press_key(&app, TB_KEY_ESC);
+  CHECK_INT(app.view.visible_count, WORLD_SIZE);
+  CHECK(app.running);
+  press_key(&app, TB_KEY_ESC);
+  CHECK(!app.running);
+  finish(&app);
+}
+
+static void clears_the_search_with_escape(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, '/');
+  type_text(&app, "echo");
+  press_key(&app, TB_KEY_ESC);
+  CHECK(!app.view.searching);
+  CHECK_TEXT(app.view.query, "");
+  CHECK_INT(app.view.visible_count, WORLD_SIZE);
+  finish(&app);
+}
+
+static void opens_and_closes_details(void)
+{
+  App app;
+
+  start(&app);
+  press_key(&app, TB_KEY_ENTER);
+  CHECK(app.view.detail_open);
+  refresh_detail(&app);
+  CHECK_INT(app.view.detail_pid, 100);
+  CHECK_TEXT(app.view.detail_user, "user501");
+  CHECK_TEXT(app.view.detail_command, "/bin/100");
+  refresh_detail(&app);
+  CHECK_INT(command_reads, 1);
+  press(&app, '/');
+  CHECK(!app.view.searching);
+  press(&app, 'j');
+  refresh_detail(&app);
+  CHECK_TEXT(app.view.detail_command, "/bin/200");
+  press_key(&app, TB_KEY_ENTER);
+  CHECK(!app.view.detail_open);
+  press_key(&app, TB_KEY_ENTER);
+  press_key(&app, TB_KEY_ESC);
+  CHECK(!app.view.detail_open);
+  press_key(&app, TB_KEY_ENTER);
+  press(&app, 'q');
+  CHECK(!app.view.detail_open);
+  CHECK(app.running);
+  finish(&app);
+}
+
+static void fills_in_missing_details(void)
+{
+  App app;
+
+  start(&app);
+  command_fails = true;
+  app.processes.items[0].has_uid = false;
+  press_key(&app, TB_KEY_ENTER);
+  refresh_detail(&app);
+  CHECK_TEXT(app.view.detail_user, "unknown");
+  CHECK_TEXT(app.view.detail_command, "[alpha]");
+  world_count = 0;
+  sample_later(&app);
+  refresh_detail(&app);
+  CHECK_INT(app.view.detail_pid, 100);
+  finish(&app);
+}
+
+static void closes_details_when_the_process_exits(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'G');
+  press_key(&app, TB_KEY_ENTER);
+  world_count = 4;
+  sample_later(&app);
+  CHECK(!app.view.detail_open);
+  CHECK_TEXT(app.view.notice, "echo (PID 500) exited");
+  finish(&app);
+}
+
+static void quits_from_the_keyboard(void)
+{
+  App app;
+
+  start(&app);
+  press(&app, 'z');
+  CHECK(app.running);
+  press(&app, 'q');
+  CHECK(!app.running);
+  app.running = true;
+  press_key(&app, TB_KEY_CTRL_C);
+  CHECK(!app.running);
+  finish(&app);
+}
+
+static void fails_without_a_terminal(void)
+{
+  reset();
+  init_result = TB_ERR_INIT_OPEN;
+  CHECK_INT(app_run(SORT_CPU), -1);
+  CHECK_INT(draws, 0);
+}
+
+static void runs_until_the_user_quits(void)
+{
+  const struct tb_event events[] = {
+      {.type = TB_EVENT_KEY, .ch = 'j'},
+      {.type = TB_EVENT_KEY, .ch = 'p'},
+      {.type = TB_EVENT_RESIZE},
+      {.type = TB_EVENT_KEY, .key = TB_KEY_ENTER},
+      {.type = TB_EVENT_KEY, .key = TB_KEY_ENTER},
+      {.type = TB_EVENT_KEY, .ch = 'q'},
+  };
+
+  reset();
+  script = events;
+  script_length = sizeof(events) / sizeof(events[0]);
+  CHECK_INT(app_run(SORT_PID), 0);
+  CHECK_INT(script_position, script_length);
+  CHECK_INT(shutdowns, 1);
+  CHECK(saw_loading);
+  CHECK(saw_notice);
+  CHECK_TEXT(last_notice, "");
+  CHECK_TEXT(last_user, "user501");
+  CHECK_INT(sent_pid, 200);
+  CHECK(samples >= 5);
+}
+
+static void expect_colors(const char *colorterm, bool truecolor)
+{
+  reset();
+
+  if (colorterm == NULL)
+  {
+    unsetenv("COLORTERM");
+  }
+  else
+  {
+    setenv("COLORTERM", colorterm, 1);
+  }
+
+  CHECK_INT(app_run(SORT_CPU), 0);
+  CHECK_INT(output_mode, truecolor ? TB_OUTPUT_TRUECOLOR : TB_OUTPUT_256);
+  CHECK_INT(draws_truecolor, truecolor);
+}
+
+static void detects_truecolor_terminals(void)
+{
+  expect_colors("truecolor", true);
+  expect_colors("24bit", true);
+  expect_colors("256color", false);
+  expect_colors(NULL, false);
+}
+
+int main(void)
+{
+  RUN(loads_until_the_second_sample);
+  RUN(ignores_actions_while_loading);
+  RUN(keeps_the_last_list_when_sampling_fails);
+  RUN(shows_nothing_when_memory_runs_out);
+  RUN(drops_the_oldest_cpu_history);
+  RUN(moves_the_selection);
+  RUN(follows_the_selected_process);
+  RUN(stays_in_the_list_when_processes_exit);
+  RUN(selects_the_next_process_when_one_exits);
+  RUN(cycles_the_sort_and_returns_to_the_top);
+  RUN(pauses_and_resumes);
+  RUN(explains_why_a_pause_failed);
+  RUN(terminates_after_a_confirmation);
+  RUN(kills_after_a_confirmation);
+  RUN(keeps_the_target_while_the_dialog_is_open);
+  RUN(explains_why_ending_failed);
+  RUN(refuses_to_end_a_protected_process);
+  RUN(cancels_the_dialog);
+  RUN(filters_while_typing);
+  RUN(accepts_only_printable_text);
+  RUN(moves_and_quits_while_searching);
+  RUN(keeps_the_filter_until_escape);
+  RUN(clears_the_search_with_escape);
+  RUN(opens_and_closes_details);
+  RUN(fills_in_missing_details);
+  RUN(closes_details_when_the_process_exits);
+  RUN(quits_from_the_keyboard);
+  RUN(fails_without_a_terminal);
+  RUN(runs_until_the_user_quits);
+  RUN(detects_truecolor_terminals);
+  return test_finish("app");
+}
