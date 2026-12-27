@@ -5,7 +5,7 @@
 A process manager for the terminal, written in C — see what is running on
 your machine and how much CPU and memory each process uses, on macOS and Linux.
 
-[![C](https://img.shields.io/badge/C17-A8B9CC?logo=c&style=flat&colorA=000000&colorB=000000)](https://en.cppreference.com/w/c/17)
+[![C](https://img.shields.io/badge/C-A8B9CC?logo=c&style=flat&colorA=000000&colorB=000000)](https://en.cppreference.com/w/c)
 [![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&style=flat&colorA=000000&colorB=000000)](https://www.apple.com/macos)
 [![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&style=flat&colorA=000000&colorB=000000)](https://kernel.org)
 
@@ -80,13 +80,13 @@ your machine and how much CPU and memory each process uses, on macOS and Linux.
   only one file per system talks to the kernel.
 
 - **Built to Be Safe:**
-  Compiled as strict C17 with an extensive warning set treated as errors,
+  Compiled as strict C with an extensive warning set treated as errors,
   linted with clang-tidy, and tested under AddressSanitizer and
   UndefinedBehaviorSanitizer in CI on every change.
 
 ## Getting Started
 
-You need macOS or Linux, a C17 compiler (clang or gcc) and `make`.
+You need macOS or Linux, a C compiler (clang or gcc) and `make`.
 
 ```sh
 git clone https://github.com/chertik77/Processik.git
