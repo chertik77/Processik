@@ -154,12 +154,6 @@ shows every process without extra permissions.
 | `make check`   | Lint, build and verify formatting                        |
 | `make clean`   | Remove `build/`                                          |
 
-The tests use [Unity](https://github.com/ThrowTheSwitch/Unity), which is
-included, so there is nothing to install. Each `tests/test_*.c` file is a small
-program. The interface is drawn by the real termbox2 on a pseudo-terminal and
-read back from the screen, and operating system failures come from small fakes,
-so the Linux code is tested on macOS too.
-
 ```
 src/
 ├── main.c           entry point
