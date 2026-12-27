@@ -19,7 +19,6 @@ static bool realloc_fails;
 #define SECOND      1000000000ULL
 #define MILLISECOND 1000000ULL
 #define WORLD_SIZE  5
-#define PAGE_SIZE   3
 #define IDLE_FRAMES 20
 
 static const char *const names[WORLD_SIZE] = {
@@ -132,11 +131,6 @@ const char *control_signal_name(ControlAction action)
 void draw_set_truecolor(bool enabled)
 {
   draws_truecolor = enabled;
-}
-
-int view_page_size(void)
-{
-  return PAGE_SIZE;
 }
 
 void view_draw(ViewState *state)
@@ -383,11 +377,7 @@ static void moves_the_selection(void)
   press_key(&app, TB_KEY_ARROW_UP);
   TEST_ASSERT_EQUAL_INT(0, app.view.selected);
   press_key(&app, TB_KEY_PGDN);
-  TEST_ASSERT_EQUAL_INT(PAGE_SIZE, app.view.selected);
-  press_key(&app, TB_KEY_PGDN);
-  TEST_ASSERT_EQUAL_INT(WORLD_SIZE - 1, app.view.selected);
-  press_key(&app, TB_KEY_PGUP);
-  TEST_ASSERT_EQUAL_INT(WORLD_SIZE - 1 - PAGE_SIZE, app.view.selected);
+  TEST_ASSERT_EQUAL_INT(0, app.view.selected);
   press(&app, 'G');
   TEST_ASSERT_EQUAL_INT(WORLD_SIZE - 1, app.view.selected);
   press(&app, 'g');

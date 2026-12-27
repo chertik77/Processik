@@ -121,7 +121,6 @@ Options:
 | Key                     | Action                                   |
 | ----------------------- | ---------------------------------------- |
 | `↑` `↓` or `j` `k`      | Move the selection                       |
-| `PgUp` `PgDn`           | Move by a page                           |
 | `Home` `End` or `g` `G` | Jump to the first or last process        |
 | `Enter`                 | Show the selected process's details      |
 | `/`                     | Search by name or PID                    |

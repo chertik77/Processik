@@ -47,6 +47,4 @@ typedef struct ViewState
 
 void view_draw(ViewState *state);
 
-int view_page_size(void);
-
 #endif

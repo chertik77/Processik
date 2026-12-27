@@ -425,16 +425,6 @@ static void asks_for_a_larger_terminal(void)
   expect_shown("Enlarge th");
 }
 
-static void counts_the_rows_of_a_page(void)
-{
-  ViewState state = make_state();
-
-  draw(&state, WIDTH, HEIGHT);
-  TEST_ASSERT_EQUAL_INT(16, view_page_size());
-  draw(&state, WIDTH, 10);
-  TEST_ASSERT_EQUAL_INT(1, view_page_size());
-}
-
 int main(void)
 {
   UNITY_BEGIN();
@@ -463,7 +453,6 @@ int main(void)
   RUN_TEST(skips_details_without_a_selection);
   RUN_TEST(asks_for_confirmation);
   RUN_TEST(asks_for_a_larger_terminal);
-  RUN_TEST(counts_the_rows_of_a_page);
   terminal_close();
   return UNITY_END();
 }

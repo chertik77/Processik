@@ -398,7 +398,6 @@ static bool handle_move_key(App *app, const struct tb_event *event)
 {
   uint32_t ch = event->ch;
   uint16_t key = event->key;
-  int page = view_page_size();
   int all = app->view.visible_count;
 
   if (ch == 'j' || key == TB_KEY_ARROW_DOWN)
@@ -408,14 +407,6 @@ static bool handle_move_key(App *app, const struct tb_event *event)
   else if (ch == 'k' || key == TB_KEY_ARROW_UP)
   {
     move_selection(app, -1);
-  }
-  else if (key == TB_KEY_PGDN)
-  {
-    move_selection(app, page);
-  }
-  else if (key == TB_KEY_PGUP)
-  {
-    move_selection(app, -page);
   }
   else if (ch == 'g' || key == TB_KEY_HOME)
   {

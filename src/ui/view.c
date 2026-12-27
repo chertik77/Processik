@@ -749,10 +749,3 @@ void view_draw(ViewState *state)
 
   draw_present();
 }
-
-int view_page_size(void)
-{
-  int rows = table_rows(draw_height());
-
-  return rows > 1 ? rows : 1;
-}
