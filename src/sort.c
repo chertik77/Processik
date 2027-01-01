@@ -126,6 +126,16 @@ const char *sort_key_label(SortKey key)
   return "CPU";
 }
 
+bool sort_key_ascends(SortKey key)
+{
+  if (key == SORT_PID || key == SORT_NAME)
+  {
+    return true;
+  }
+
+  return false;
+}
+
 static Comparator comparator_for(SortKey key)
 {
   switch (key)

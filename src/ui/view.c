@@ -240,27 +240,29 @@ static Columns table_columns(int width)
   return columns;
 }
 
-static void draw_column_title(int x, int y, const char *title, bool active)
+static void draw_column_title(int x, int y, const char *title,
+                              const char *arrow)
 {
-  uint32_t color = active ? THEME_FOREGROUND : THEME_SUBTLE;
+  uint32_t color = arrow != NULL ? THEME_FOREGROUND : THEME_SUBTLE;
   int written = draw_text(x, y, 16, color, THEME_BACKGROUND, title);
 
-  if (active)
+  if (arrow != NULL)
   {
-    draw_text(x + written + 1, y, 1, THEME_ACCENT, THEME_BACKGROUND, "\u2193");
+    draw_text(x + written + 1, y, 1, THEME_ACCENT, THEME_BACKGROUND, arrow);
   }
 }
 
-static void draw_number_title(int right, int y, const char *title, bool active)
+static void draw_number_title(int right, int y, const char *title,
+                              const char *arrow)
 {
-  uint32_t color = active ? THEME_FOREGROUND : THEME_SUBTLE;
+  uint32_t color = arrow != NULL ? THEME_FOREGROUND : THEME_SUBTLE;
   int x = right - draw_text_width(title);
 
   draw_text(x, y, 16, color, THEME_BACKGROUND, title);
 
-  if (active)
+  if (arrow != NULL)
   {
-    draw_text(x - 2, y, 1, THEME_ACCENT, THEME_BACKGROUND, "\u2193");
+    draw_text(x - 2, y, 1, THEME_ACCENT, THEME_BACKGROUND, arrow);
   }
 }
 
@@ -268,12 +270,14 @@ static void draw_table_header(const ViewState *state, const Columns *columns,
                               int y)
 {
   SortKey key = state->sort_key;
+  const char *arrow = sort_key_ascends(key) ? "\u2191" : "\u2193";
 
-  draw_number_title(columns->pid + 7, y, "PID", key == SORT_PID);
-  draw_column_title(columns->name, y, "Name", key == SORT_NAME);
-  draw_column_title(columns->status, y, "Status", false);
-  draw_column_title(columns->cpu, y, "CPU", key == SORT_CPU);
-  draw_number_title(columns->memory + 8, y, "Memory", key == SORT_MEMORY);
+  draw_number_title(columns->pid + 7, y, "PID", key == SORT_PID ? arrow : NULL);
+  draw_column_title(columns->name, y, "Name", key == SORT_NAME ? arrow : NULL);
+  draw_column_title(columns->status, y, "Status", NULL);
+  draw_column_title(columns->cpu, y, "CPU", key == SORT_CPU ? arrow : NULL);
+  draw_number_title(columns->memory + 8, y, "Memory",
+                    key == SORT_MEMORY ? arrow : NULL);
 }
 
 static void draw_status(int x, int y, char state, uint32_t background)

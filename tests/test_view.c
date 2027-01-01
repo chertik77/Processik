@@ -185,20 +185,32 @@ static void shows_usage_or_a_dash(void)
 
 static void marks_the_sorted_column(void)
 {
+  const SortKey keys[] = {SORT_CPU, SORT_MEMORY, SORT_PID, SORT_NAME};
+  const char *titles[] = {
+      "CPU \u2193",
+      "\u2193 Memory",
+      "\u2191 PID",
+      "Name \u2191",
+  };
   ViewState state = make_state();
 
-  draw(&state, WIDTH, HEIGHT);
-  expect_shown("CPU \u2193");
-  state.sort_key = SORT_MEMORY;
-  draw(&state, WIDTH, HEIGHT);
-  expect_shown("\u2193 Memory");
-  expect_hidden("CPU \u2193");
-  state.sort_key = SORT_PID;
-  draw(&state, WIDTH, HEIGHT);
-  expect_shown("\u2193 PID");
-  state.sort_key = SORT_NAME;
-  draw(&state, WIDTH, HEIGHT);
-  expect_shown("Name \u2193");
+  for (int i = 0; i < 4; i++)
+  {
+    state.sort_key = keys[i];
+    draw(&state, WIDTH, HEIGHT);
+
+    for (int j = 0; j < 4; j++)
+    {
+      if (i == j)
+      {
+        expect_shown(titles[j]);
+      }
+      else
+      {
+        expect_hidden(titles[j]);
+      }
+    }
+  }
 }
 
 static void highlights_the_selected_row(void)
