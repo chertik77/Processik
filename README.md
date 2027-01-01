@@ -52,9 +52,10 @@ processes from the keyboard.
   line.
 
 - **Search:**
-  Press `/` and type to filter the table by name, ignoring case, or by PID.
-  The filter stays while the list refreshes, and hidden processes keep
-  recording their history.
+  Press `/` and type to filter the table by name, PID or status, ignoring
+  case. The statuses are `running`, `sleeping`, `stopped`, `waiting`, `zombie`,
+  `idle` and `unknown`. The filter stays while the list refreshes, and hidden
+  processes keep recording their history.
 
 - **Process Control:**
   Pause and resume the selected process, or end it with `SIGTERM` or
@@ -124,7 +125,7 @@ Options:
 | `↑` `↓` or `j` `k`      | Move the selection                       |
 | `Home` `End` or `g` `G` | Jump to the first or last process        |
 | `Enter`                 | Show the selected process's details      |
-| `/`                     | Search by name or PID                    |
+| `/`                     | Search by name, PID or status            |
 | `s`                     | Choose the sort: CPU, memory, name, PID  |
 | `p`                     | Pause or resume the selected process     |
 | `x`                     | Terminate the selected process           |

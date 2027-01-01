@@ -790,6 +790,23 @@ static void accepts_only_printable_text(void)
   finish(&app);
 }
 
+static void filters_by_status_as_it_changes(void)
+{
+  App app;
+
+  start(&app);
+  world[2].state = 'T';
+  sample_later(&app);
+  press(&app, '/');
+  type_text(&app, "stopped");
+  TEST_ASSERT_EQUAL_INT(1, app.view.visible_count);
+  TEST_ASSERT_EQUAL_INT(300, selected_pid(&app));
+  world[2].state = 'S';
+  sample_later(&app);
+  TEST_ASSERT_EQUAL_INT(0, app.view.visible_count);
+  finish(&app);
+}
+
 static void moves_and_quits_while_searching(void)
 {
   App app;
@@ -1007,6 +1024,7 @@ int main(void)
   RUN_TEST(cancels_the_dialog);
   RUN_TEST(filters_while_typing);
   RUN_TEST(accepts_only_printable_text);
+  RUN_TEST(filters_by_status_as_it_changes);
   RUN_TEST(moves_and_quits_while_searching);
   RUN_TEST(keeps_the_filter_until_escape);
   RUN_TEST(clears_the_search_with_escape);

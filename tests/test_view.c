@@ -300,7 +300,7 @@ static void shows_the_search_input(void)
   state.searching = true;
   draw(&state, WIDTH, HEIGHT);
   expect_shown("/ \u258F");
-  expect_shown("Search by name or PID");
+  expect_shown("Search by name, PID or status");
   expect_shown("8 matches");
   expect_shown("esc  clear");
   expect_hidden("quit");
@@ -318,7 +318,7 @@ static void blinks_the_search_caret(void)
   expect_shown("/ al ");
   expect_shown("1 match ");
   expect_hidden("/ al\u258F");
-  expect_hidden("Search by name or PID");
+  expect_hidden("Search by name, PID or status");
 }
 
 static void shows_the_sort_choices(void)

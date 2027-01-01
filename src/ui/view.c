@@ -450,7 +450,7 @@ static void draw_search_input(const ViewState *state, int width, int height)
   if (state->query[0] == '\0')
   {
     draw_text(cursor_x + 1, y, 32, THEME_DIM, THEME_BACKGROUND,
-              "Search by name or PID");
+              "Search by name, PID or status");
   }
 
   char matches[32];
