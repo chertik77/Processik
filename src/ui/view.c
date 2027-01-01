@@ -483,6 +483,19 @@ static void draw_sort_choices(int width, int y)
   draw_key_hint(cancel_x, y, "esc", "cancel");
 }
 
+static bool can_resume(const ViewState *state)
+{
+  if (state->loading || state->selected < 0 ||
+      state->selected >= state->visible_count)
+  {
+    return false;
+  }
+
+  int index = state->visible[state->selected];
+
+  return process_is_paused(&state->processes->items[index]);
+}
+
 static void draw_footer(const ViewState *state, int width, int height)
 {
   int y = height - 1;
@@ -503,7 +516,7 @@ static void draw_footer(const ViewState *state, int width, int height)
   x += draw_key_hint(x, y, "\u21B5", "details");
   x += draw_key_hint(x, y, "/", "search");
   x += draw_key_hint(x, y, "s", "sort");
-  x += draw_key_hint(x, y, "p", "pause");
+  x += draw_key_hint(x, y, "p", can_resume(state) ? "resume" : "pause");
   x += draw_key_hint(x, y, "x/X", "end");
   x += draw_key_hint(x, y, "q", "quit");
 

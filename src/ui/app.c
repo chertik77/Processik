@@ -230,7 +230,7 @@ static void toggle_pause(App *app)
 
   app->following = true;
 
-  bool paused = process->state == 'T';
+  bool paused = process_is_paused(process);
   const char *verb = paused ? "resume" : "pause";
   int error =
       control_send(process->pid, paused ? CONTROL_RESUME : CONTROL_PAUSE);

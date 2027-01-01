@@ -228,6 +228,36 @@ static void keeps_the_numbers_grey_in_every_sort(void)
   }
 }
 
+static void offers_to_resume_a_paused_process(void)
+{
+  ViewState state = make_state();
+
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("p  pause");
+  expect_hidden("p  resume");
+  state.selected = 1;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("p  resume");
+  expect_hidden("p  pause");
+  state.selected = 7;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("p  pause");
+}
+
+static void offers_to_pause_without_a_selection(void)
+{
+  ViewState state = make_state();
+
+  state.selected = 1;
+  state.visible_count = 0;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("p  pause");
+  state.visible_count = COUNT;
+  state.loading = true;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("p  pause");
+}
+
 static void highlights_the_selected_row(void)
 {
   ViewState state = make_state();
@@ -477,6 +507,8 @@ int main(void)
   RUN_TEST(shows_usage_or_a_dash);
   RUN_TEST(marks_the_sorted_column);
   RUN_TEST(keeps_the_numbers_grey_in_every_sort);
+  RUN_TEST(offers_to_resume_a_paused_process);
+  RUN_TEST(offers_to_pause_without_a_selection);
   RUN_TEST(highlights_the_selected_row);
   RUN_TEST(scrolls_to_the_selected_row);
   RUN_TEST(hides_the_position_when_it_does_not_fit);

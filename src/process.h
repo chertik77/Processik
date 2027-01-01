@@ -32,6 +32,8 @@ typedef struct ProcessList
 
 const char *process_state_label(char state);
 
+bool process_is_paused(const Process *process);
+
 void process_list_measure_cpu(ProcessList *current, ProcessList *previous,
                               unsigned long long elapsed_ns);
 
