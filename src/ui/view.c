@@ -331,8 +331,7 @@ static void draw_row(const Process *process, const Columns *columns, int y,
     draw_progress(columns->cpu, y, CPU_BAR, cpu / 100.0, level_color(cpu),
                   background);
     snprintf(text, sizeof(text), "%5.1f%%", cpu);
-    draw_text(columns->cpu + CPU_BAR + 1, y, 6, THEME_FOREGROUND, background,
-              text);
+    draw_text(columns->cpu + CPU_BAR + 1, y, 6, THEME_MUTED, background, text);
   }
   else
   {

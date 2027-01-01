@@ -213,6 +213,21 @@ static void marks_the_sorted_column(void)
   }
 }
 
+static void keeps_the_numbers_grey_in_every_sort(void)
+{
+  const SortKey keys[] = {SORT_CPU, SORT_MEMORY, SORT_PID, SORT_NAME};
+  ViewState state = make_state();
+
+  for (int i = 0; i < 4; i++)
+  {
+    state.sort_key = keys[i];
+    draw(&state, WIDTH, HEIGHT);
+    TEST_ASSERT_EQUAL_HEX32(THEME_SUBTLE, terminal_color_of("200"));
+    TEST_ASSERT_EQUAL_HEX32(THEME_MUTED, terminal_color_of("50.0%"));
+    TEST_ASSERT_EQUAL_HEX32(THEME_MUTED, terminal_color_of("2.0M"));
+  }
+}
+
 static void highlights_the_selected_row(void)
 {
   ViewState state = make_state();
@@ -461,6 +476,7 @@ int main(void)
   RUN_TEST(shows_every_process_state);
   RUN_TEST(shows_usage_or_a_dash);
   RUN_TEST(marks_the_sorted_column);
+  RUN_TEST(keeps_the_numbers_grey_in_every_sort);
   RUN_TEST(highlights_the_selected_row);
   RUN_TEST(scrolls_to_the_selected_row);
   RUN_TEST(hides_the_position_when_it_does_not_fit);
