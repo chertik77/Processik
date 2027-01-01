@@ -352,6 +352,52 @@ static void reads_the_command_of_a_process(void)
                         platform_read_command(46, command, sizeof(command)));
 }
 
+static void completes_names_the_kernel_cut(void)
+{
+  const FakeFile cut[] = {
+      TEXT("/proc/1/comm", "systemd-journal\n"),
+      TEXT("/proc/1/cmdline", "/usr/lib/systemd/systemd-journald\0--all\0"),
+      TEXT("/proc/2/comm", "my-long-script-\n"),
+      TEXT("/proc/2/cmdline", "/usr/bin/python3\0/opt/my-long-script-name\0"),
+      TEXT("/proc/42/comm", "kworker/u16:2-e\n"),
+      TEXT("/proc/42/cmdline", ""),
+      TEXT("/proc/43/comm", "short\n"),
+      TEXT("/proc/43/cmdline", "/usr/bin/shorter\0"),
+  };
+  ProcessList list = {NULL, 0};
+
+  reset();
+  use_files(cut, 8);
+  TEST_ASSERT_EQUAL_INT(0, platform_list_processes(&list));
+  TEST_ASSERT_EQUAL_INT(4, list.count);
+  TEST_ASSERT_EQUAL_STRING("systemd-journald", list.items[0].name);
+  TEST_ASSERT_EQUAL_STRING("my-long-script-name", list.items[1].name);
+  TEST_ASSERT_EQUAL_STRING("kworker/u16:2-e", list.items[2].name);
+  TEST_ASSERT_EQUAL_STRING("short", list.items[3].name);
+  process_list_free(&list);
+}
+
+static void survives_a_very_long_command(void)
+{
+  char arguments[COMMAND_SIZE * 2];
+  const FakeFile endless[] = {
+      TEXT("/proc/1/comm", "aaaaaaaaaaaaaaa\n"),
+      {"/proc/1/cmdline", arguments, sizeof(arguments)},
+  };
+  ProcessList list = {NULL, 0};
+
+  memset(arguments, 'a', sizeof(arguments));
+  reset();
+  use_files(endless, 2);
+  TEST_ASSERT_EQUAL_INT(0, platform_list_processes(&list));
+  TEST_ASSERT_EQUAL_INT(1, list.count);
+
+  Process process = list.items[0];
+
+  TEST_ASSERT_EQUAL_INT(PROCESS_NAME_SIZE - 1, strlen(process.name));
+  process_list_free(&list);
+}
+
 int main(void)
 {
   UNITY_BEGIN();
@@ -365,5 +411,7 @@ int main(void)
   RUN_TEST(reads_system_wide_usage);
   RUN_TEST(rejects_unexpected_system_files);
   RUN_TEST(reads_the_command_of_a_process);
+  RUN_TEST(completes_names_the_kernel_cut);
+  RUN_TEST(survives_a_very_long_command);
   return UNITY_END();
 }

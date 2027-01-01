@@ -1,6 +1,8 @@
 #include "process.h"
 
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "sort.h"
 
@@ -47,6 +49,17 @@ const char *process_state_label(char state)
 bool process_is_paused(const Process *process)
 {
   return process->state == 'T';
+}
+
+void process_complete_name(Process *process, const char *path)
+{
+  const char *slash = strrchr(path, '/');
+  const char *name = slash != NULL ? slash + 1 : path;
+
+  if (strncmp(name, process->name, strlen(process->name)) == 0)
+  {
+    snprintf(process->name, sizeof(process->name), "%s", name);
+  }
 }
 
 void process_list_measure_cpu(ProcessList *current, ProcessList *previous,

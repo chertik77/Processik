@@ -8,6 +8,8 @@
 #include "command.h"
 #include "platform/platform.h"
 
+#define COMM_SIZE 16
+
 #define STAT_STATE_FIELD   3
 #define STAT_UTIME_FIELD   14
 #define STAT_STIME_FIELD   15
@@ -81,6 +83,29 @@ static int read_name(pid_t pid, Process *process)
 
   snprintf(path, sizeof(path), "/proc/%d/comm", pid);
   return read_line(path, process->name, PROCESS_NAME_SIZE);
+}
+
+static void complete_name(Process *process)
+{
+  char path[64];
+  char command[COMMAND_SIZE] = "";
+
+  if (strlen(process->name) + 1 < COMM_SIZE)
+  {
+    return;
+  }
+
+  snprintf(path, sizeof(path), "/proc/%d/cmdline", process->pid);
+
+  if (read_line(path, command, sizeof(command) - 1) != 0)
+  {
+    return;
+  }
+
+  const char *script = command + strlen(command) + 1;
+
+  process_complete_name(process, command);
+  process_complete_name(process, script);
 }
 
 static void read_owner(Process *process)
@@ -205,6 +230,7 @@ int platform_list_processes(ProcessList *list)
 
       if (read_name(pid, process) == 0)
       {
+        complete_name(process);
         read_owner(process);
         read_usage(process);
         list->count++;

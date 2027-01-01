@@ -60,6 +60,21 @@ static char state_from_status(unsigned int status)
   return '?';
 }
 
+static void complete_name(Process *process, size_t kernel_size)
+{
+  char path[PROC_PIDPATHINFO_MAXSIZE];
+
+  if (strlen(process->name) + 1 < kernel_size)
+  {
+    return;
+  }
+
+  if (proc_pidpath(process->pid, path, sizeof(path)) > 0)
+  {
+    process_complete_name(process, path);
+  }
+}
+
 static int read_name(pid_t pid, Process *process)
 {
   struct proc_bsdinfo info;
@@ -69,9 +84,12 @@ static int read_name(pid_t pid, Process *process)
   if (bytes > 0)
   {
     // Some names of the processes can be empty
-    char *name = info.pbi_name[0] != '\0' ? info.pbi_name : info.pbi_comm;
+    bool has_name = info.pbi_name[0] != '\0';
+    char *name = has_name ? info.pbi_name : info.pbi_comm;
 
     snprintf(process->name, sizeof(process->name), "%s", name);
+    complete_name(process,
+                  has_name ? sizeof(info.pbi_name) : sizeof(info.pbi_comm));
     process->state = state_from_status(info.pbi_status);
     process->has_uid = true;
     process->uid = info.pbi_uid;
@@ -86,6 +104,7 @@ static int read_name(pid_t pid, Process *process)
   if (bytes > 0)
   {
     snprintf(process->name, sizeof(process->name), "%s", short_info.pbsi_comm);
+    complete_name(process, sizeof(short_info.pbsi_comm));
     process->state = state_from_status(short_info.pbsi_status);
     process->has_uid = true;
     process->uid = short_info.pbsi_uid;

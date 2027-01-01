@@ -1,5 +1,7 @@
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unity.h>
 
 #include "process.h"
@@ -108,6 +110,41 @@ static void frees_a_list_and_resets_it(void)
   process_list_free(&list);
 }
 
+static void expect_name(const char *expected, const char *name,
+                        const char *path)
+{
+  Process process = {0};
+
+  snprintf(process.name, sizeof(process.name), "%s", name);
+  process_complete_name(&process, path);
+  TEST_ASSERT_EQUAL_STRING(expected, process.name);
+}
+
+static void completes_a_cut_name_from_its_path(void)
+{
+  expect_name("Chromium Helper (Renderer)", "Chromium Helper (Rend",
+              "/Applications/Chromium.app/Chromium Helper (Renderer)");
+  expect_name("systemd-journald", "systemd-journal", "systemd-journald");
+}
+
+static void keeps_a_name_that_differs_from_its_path(void)
+{
+  expect_name("my-long-script-", "my-long-script-", "/usr/bin/python3");
+  expect_name("my-long-script-", "my-long-script-", "/usr/bin/my-long");
+  expect_name("my-long-script-", "my-long-script-", "");
+}
+
+static void cuts_a_completed_name_to_its_size(void)
+{
+  char path[PROCESS_NAME_SIZE + 20];
+  Process process = {.name = "aaa"};
+
+  memset(path, 'a', sizeof(path) - 1);
+  path[sizeof(path) - 1] = '\0';
+  process_complete_name(&process, path);
+  TEST_ASSERT_EQUAL_INT(PROCESS_NAME_SIZE - 1, strlen(process.name));
+}
+
 int main(void)
 {
   UNITY_BEGIN();
@@ -118,5 +155,8 @@ int main(void)
   RUN_TEST(skips_impossible_measurements);
   RUN_TEST(matches_processes_by_pid_in_any_order);
   RUN_TEST(frees_a_list_and_resets_it);
+  RUN_TEST(completes_a_cut_name_from_its_path);
+  RUN_TEST(keeps_a_name_that_differs_from_its_path);
+  RUN_TEST(cuts_a_completed_name_to_its_size);
   return UNITY_END();
 }

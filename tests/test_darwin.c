@@ -37,6 +37,7 @@ typedef struct FakeProcess
   bool task_info;
   const char *name;
   const char *comm;
+  const char *path;
   unsigned int status;
   int running_threads;
 } FakeProcess;
@@ -84,6 +85,21 @@ static int fake_proc_pidinfo(int pid, int flavor, void *out, int size)
   }
 
   return 0;
+}
+
+static int fake_proc_pidpath(int pid, char *out, int size)
+{
+  if (fake == NULL)
+  {
+    return proc_pidpath(pid, out, size);
+  }
+
+  if (fake->path == NULL)
+  {
+    return 0;
+  }
+
+  return snprintf(out, size, "%s", fake->path);
 }
 
 static int fake_proc_listpids(void *pids, int size)
@@ -142,6 +158,7 @@ static int fake_sysctl(int *mib, void *out, size_t *size)
   fake_sysctl(mib, out, size)
 #define proc_pidinfo(pid, flavor, argument, out, size)                         \
   fake_proc_pidinfo(pid, flavor, out, size)
+#define proc_pidpath(pid, out, size) fake_proc_pidpath(pid, out, size)
 #define proc_listpids(type, argument, pids, size) fake_proc_listpids(pids, size)
 
 #include "../src/platform/darwin.c"
@@ -259,6 +276,31 @@ static void prefers_the_long_name(void)
   TEST_ASSERT_EQUAL_STRING("short", list_fake(&unnamed).name);
 }
 
+static void completes_names_the_kernel_cut(void)
+{
+  FakeProcess process = {
+      .full_info = true,
+      .name = "Chromium Helper (Aperitif Rende",
+      .comm = "Chromium Helper",
+      .path = "/Applications/Chromium Helper (Aperitif Renderer)",
+  };
+
+  TEST_ASSERT_EQUAL_STRING("Chromium Helper (Aperitif Renderer)",
+                           list_fake(&process).name);
+  process.path = NULL;
+  TEST_ASSERT_EQUAL_STRING("Chromium Helper (Aperitif Rende",
+                           list_fake(&process).name);
+  process.name = "";
+  process.comm = "findmybeaconing";
+  process.path = "/usr/libexec/findmybeaconingd";
+  TEST_ASSERT_EQUAL_STRING("findmybeaconingd", list_fake(&process).name);
+  process.full_info = false;
+  process.short_info = true;
+  TEST_ASSERT_EQUAL_STRING("findmybeaconingd", list_fake(&process).name);
+  process.comm = "findmy";
+  TEST_ASSERT_EQUAL_STRING("findmy", list_fake(&process).name);
+}
+
 static void falls_back_to_short_info(void)
 {
   const FakeProcess restricted = {.short_info = true, .comm = "root daemon"};
@@ -308,6 +350,7 @@ int main(void)
   RUN_TEST(reports_system_failures);
   RUN_TEST(reports_command_failures);
   RUN_TEST(prefers_the_long_name);
+  RUN_TEST(completes_names_the_kernel_cut);
   RUN_TEST(falls_back_to_short_info);
   RUN_TEST(skips_processes_that_already_exited);
   RUN_TEST(maps_every_state);
