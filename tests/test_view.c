@@ -258,6 +258,17 @@ static void offers_to_pause_without_a_selection(void)
   expect_shown("p  pause");
 }
 
+static void draws_thin_bars_in_the_table(void)
+{
+  ViewState state = make_state();
+
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown(
+      "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501  90.0%");
+  expect_shown(
+      "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501  50.0%");
+}
+
 static void highlights_the_selected_row(void)
 {
   ViewState state = make_state();
@@ -509,6 +520,7 @@ int main(void)
   RUN_TEST(keeps_the_numbers_grey_in_every_sort);
   RUN_TEST(offers_to_resume_a_paused_process);
   RUN_TEST(offers_to_pause_without_a_selection);
+  RUN_TEST(draws_thin_bars_in_the_table);
   RUN_TEST(highlights_the_selected_row);
   RUN_TEST(scrolls_to_the_selected_row);
   RUN_TEST(hides_the_position_when_it_does_not_fit);

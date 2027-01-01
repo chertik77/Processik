@@ -92,15 +92,19 @@ static void draws_a_card_with_an_optional_title(void)
   expect_row(4, "\u256D\u2500\u2500\u2500\u2500\u256E");
 }
 
-static void fills_progress_in_eighths(void)
+static void fills_progress_without_gaps(void)
 {
   draw_clear(BG);
   draw_progress(0, 0, 4, 0.5, THEME_ACCENT, BG);
-  draw_progress(0, 1, 4, 0.3, THEME_ACCENT, BG);
-  expect_row(0, "\u2588\u2588  ");
-  expect_row(1, "\u2588\u258E  ");
-  TEST_ASSERT_EQUAL_HEX32(THEME_TRACK, terminal_background(1, 1));
-  TEST_ASSERT_EQUAL_HEX32(THEME_ACCENT, terminal_foreground(1, 1));
+  draw_progress(0, 1, 4, 0.65, THEME_ACCENT, BG);
+  expect_row(0, "\u2501\u2501\u2501\u2501");
+  TEST_ASSERT_EQUAL_HEX32(0x2501, terminal_glyph(2, 1));
+  TEST_ASSERT_EQUAL_HEX32(0x2501, terminal_glyph(3, 1));
+  TEST_ASSERT_EQUAL_HEX32(THEME_ACCENT, terminal_foreground(1, 0));
+  TEST_ASSERT_EQUAL_HEX32(THEME_TRACK, terminal_foreground(2, 0));
+  TEST_ASSERT_EQUAL_HEX32(THEME_ACCENT, terminal_foreground(2, 1));
+  TEST_ASSERT_EQUAL_HEX32(THEME_TRACK, terminal_foreground(3, 1));
+  TEST_ASSERT_EQUAL_HEX32(BG, terminal_background(0, 0));
 }
 
 static void keeps_progress_inside_the_bar(void)
@@ -108,9 +112,27 @@ static void keeps_progress_inside_the_bar(void)
   draw_clear(BG);
   draw_progress(0, 0, 3, 7.0, THEME_ACCENT, BG);
   draw_progress(0, 1, 3, -1.0, THEME_ACCENT, BG);
-  expect_row(0, "\u2588\u2588\u2588 ");
-  TEST_ASSERT_EQUAL_HEX32(' ', terminal_glyph(0, 1));
-  TEST_ASSERT_EQUAL_HEX32(THEME_TRACK, terminal_background(0, 1));
+  expect_row(0, "\u2501\u2501\u2501 ");
+  TEST_ASSERT_EQUAL_HEX32(THEME_ACCENT, terminal_foreground(2, 0));
+  TEST_ASSERT_EQUAL_HEX32(THEME_TRACK, terminal_foreground(0, 1));
+}
+
+static void shows_a_little_progress(void)
+{
+  draw_clear(BG);
+  draw_progress(0, 0, 4, 0.01, THEME_ACCENT, BG);
+  draw_progress(0, 1, 4, 0.009, THEME_ACCENT, BG);
+  TEST_ASSERT_EQUAL_HEX32(THEME_ACCENT, terminal_foreground(0, 0));
+  TEST_ASSERT_EQUAL_HEX32(THEME_TRACK, terminal_foreground(1, 0));
+  TEST_ASSERT_EQUAL_HEX32(THEME_TRACK, terminal_foreground(0, 1));
+}
+
+static void keeps_the_track_visible_on_a_selected_row(void)
+{
+  draw_clear(BG);
+  draw_progress(0, 0, 4, 0.5, THEME_ACCENT, THEME_SELECTED);
+  TEST_ASSERT_EQUAL_HEX32(THEME_OVERLAY, terminal_foreground(3, 0));
+  TEST_ASSERT_EQUAL_HEX32(THEME_SELECTED, terminal_background(3, 0));
 }
 
 static void draws_a_sparkline(void)
@@ -236,8 +258,10 @@ int main(void)
   RUN_TEST(clips_long_text_with_an_ellipsis);
   RUN_TEST(draws_a_box_with_round_corners);
   RUN_TEST(draws_a_card_with_an_optional_title);
-  RUN_TEST(fills_progress_in_eighths);
+  RUN_TEST(fills_progress_without_gaps);
   RUN_TEST(keeps_progress_inside_the_bar);
+  RUN_TEST(shows_a_little_progress);
+  RUN_TEST(keeps_the_track_visible_on_a_selected_row);
   RUN_TEST(draws_a_sparkline);
   RUN_TEST(draws_a_chart_from_the_right);
   RUN_TEST(draws_a_flat_chart_without_a_maximum);

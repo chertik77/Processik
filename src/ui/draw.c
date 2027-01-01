@@ -5,13 +5,13 @@
 #include "ui/theme.h"
 
 #define GLYPH_HORIZONTAL   0x2500
+#define GLYPH_HEAVY_LINE   0x2501
 #define GLYPH_VERTICAL     0x2502
 #define GLYPH_TOP_LEFT     0x256D
 #define GLYPH_TOP_RIGHT    0x256E
 #define GLYPH_BOTTOM_LEFT  0x2570
 #define GLYPH_BOTTOM_RIGHT 0x256F
 #define GLYPH_FULL_BLOCK   0x2588
-#define GLYPH_EIGHTH_BLOCK 0x258F
 #define GLYPH_LOWER_BLOCK  0x2581
 #define GLYPH_HALF_BLOCK   0x2584
 #define GLYPH_DOT          0x25CF
@@ -231,34 +231,17 @@ void draw_card(int x, int y, int width, int height, const char *title)
 void draw_progress(int x, int y, int width, double fraction, uint32_t color,
                    uint32_t background)
 {
-  if (fraction < 0.0)
-  {
-    fraction = 0.0;
-  }
+  uint32_t track = background == THEME_TRACK ? THEME_OVERLAY : THEME_TRACK;
+  int filled = (int)((fraction * width) + 0.5);
 
-  if (fraction > 1.0)
+  if (filled == 0 && fraction >= 0.01)
   {
-    fraction = 1.0;
+    filled = 1;
   }
-
-  int eighths = (int)((fraction * width * 8) + 0.5);
 
   for (int i = 0; i < width; i++)
   {
-    int filled = eighths - (i * 8);
-
-    if (filled >= 8)
-    {
-      put(x + i, y, GLYPH_FULL_BLOCK, color, background);
-    }
-    else if (filled > 0)
-    {
-      put(x + i, y, GLYPH_EIGHTH_BLOCK + 1 - filled, color, THEME_TRACK);
-    }
-    else
-    {
-      put(x + i, y, ' ', color, THEME_TRACK);
-    }
+    put(x + i, y, GLYPH_HEAVY_LINE, i < filled ? color : track, background);
   }
 }
 
