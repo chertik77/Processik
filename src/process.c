@@ -22,6 +22,28 @@ static int compare_pid_key(const void *key, const void *element)
   return 0;
 }
 
+const char *process_state_label(char state)
+{
+  switch (state)
+  {
+    case 'R':
+      return "running";
+    case 'T':
+    case 't':
+      return "stopped";
+    case 'D':
+      return "waiting";
+    case 'Z':
+      return "zombie";
+    case 'I':
+      return "idle";
+    case '?':
+      return "unknown";
+    default:
+      return "sleeping";
+  }
+}
+
 void process_list_measure_cpu(ProcessList *current, ProcessList *previous,
                               unsigned long long elapsed_ns)
 {

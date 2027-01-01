@@ -278,40 +278,27 @@ static void draw_table_header(const ViewState *state, const Columns *columns,
 
 static void draw_status(int x, int y, char state, uint32_t background)
 {
-  const char *label = "sleeping";
   uint32_t color = THEME_DIM;
 
   if (state == 'R')
   {
-    label = "running";
     color = THEME_GREEN;
   }
   else if (state == 'T' || state == 't')
   {
-    label = "stopped";
     color = THEME_YELLOW;
   }
   else if (state == 'Z')
   {
-    label = "zombie";
     color = THEME_RED;
   }
   else if (state == 'D')
   {
-    label = "waiting";
     color = THEME_BLUE;
-  }
-  else if (state == 'I')
-  {
-    label = "idle";
-  }
-  else if (state == '?')
-  {
-    label = "unknown";
   }
 
   draw_dot(x, y, color, background);
-  draw_text(x + 2, y, 10, THEME_MUTED, background, label);
+  draw_text(x + 2, y, 10, THEME_MUTED, background, process_state_label(state));
 }
 
 static void draw_row(const Process *process, const Columns *columns, int y,

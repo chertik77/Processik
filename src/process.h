@@ -30,6 +30,8 @@ typedef struct ProcessList
   int count;
 } ProcessList;
 
+const char *process_state_label(char state);
+
 void process_list_measure_cpu(ProcessList *current, ProcessList *previous,
                               unsigned long long elapsed_ns);
 
