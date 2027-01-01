@@ -106,8 +106,8 @@ static void draw_header(const ViewState *state, int width)
   int notice_x = right - notice_width;
 
   draw_dot(notice_x - 2, 1, color, THEME_BACKGROUND);
-  draw_text(notice_x, 1, notice_width, THEME_MUTED, THEME_BACKGROUND,
-            state->notice);
+  draw_text_clipped(notice_x, 1, notice_width, THEME_MUTED, THEME_BACKGROUND,
+                    state->notice);
 }
 
 static void draw_cpu_card(const ViewState *state, int x, int width)
@@ -320,8 +320,8 @@ static void draw_row(const Process *process, const Columns *columns, int y,
 
   snprintf(text, sizeof(text), "%7d", process->pid);
   draw_text(columns->pid, y, 7, THEME_SUBTLE, background, text);
-  draw_text(columns->name, y, columns->status - columns->name - 2,
-            THEME_FOREGROUND, background, process->name);
+  draw_text_clipped(columns->name, y, columns->status - columns->name - 2,
+                    THEME_FOREGROUND, background, process->name);
   draw_status(columns->status, y, process->state, background);
 
   if (process->has_cpu_percent)
@@ -696,8 +696,8 @@ static void draw_dialog(const ViewDialog *dialog, int width, int height)
   draw_box(x, y, dialog_width, dialog_height, THEME_DIM);
   draw_text(x + 3, y + 2, inner, THEME_FOREGROUND | DRAW_BOLD, THEME_BACKGROUND,
             dialog->title);
-  draw_text(x + 3, y + 4, inner, THEME_MUTED, THEME_BACKGROUND,
-            dialog->message);
+  draw_text_clipped(x + 3, y + 4, inner, THEME_MUTED, THEME_BACKGROUND,
+                    dialog->message);
   draw_text(x + 3, y + 5, inner, THEME_SUBTLE, THEME_BACKGROUND,
             dialog->detail);
 

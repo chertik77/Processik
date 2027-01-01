@@ -269,6 +269,18 @@ static void draws_thin_bars_in_the_table(void)
       "\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501  50.0%");
 }
 
+static void ends_a_name_that_does_not_fit(void)
+{
+  ViewState state = make_state();
+
+  set_process(0, "Chromium Helper (Aperitif Renderer)", 'R', 90.0);
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("Chromium Helper (Aperitif Renderer) ");
+  draw(&state, 80, HEIGHT);
+  expect_shown("Chromium Helper (A\u2026  \u25CF running");
+  expect_shown("bravo ");
+}
+
 static void highlights_the_selected_row(void)
 {
   ViewState state = make_state();
@@ -326,7 +338,7 @@ static void cuts_a_notice_that_is_too_long(void)
   snprintf(state.notice, sizeof(state.notice), "%0*d", 150, 0);
   draw(&state, 80, HEIGHT);
   expect_shown("8 cores   \u25CF 000");
-  expect_shown("000   ");
+  expect_shown("000\u2026   ");
 }
 
 static void ignores_a_notice_without_readable_text(void)
@@ -489,6 +501,9 @@ static void asks_for_confirmation(void)
   expect_shown(dialog.detail);
   expect_shown(" n Cancel ");
   expect_shown(" y Terminate ");
+  snprintf(state.dialog.message, sizeof(state.dialog.message), "%0*d", 90, 0);
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("000\u2026  \u2502");
   TEST_ASSERT_EQUAL_HEX32(THEME_OVERLAY, terminal_foreground(4, 1));
 }
 
@@ -521,6 +536,7 @@ int main(void)
   RUN_TEST(offers_to_resume_a_paused_process);
   RUN_TEST(offers_to_pause_without_a_selection);
   RUN_TEST(draws_thin_bars_in_the_table);
+  RUN_TEST(ends_a_name_that_does_not_fit);
   RUN_TEST(highlights_the_selected_row);
   RUN_TEST(scrolls_to_the_selected_row);
   RUN_TEST(hides_the_position_when_it_does_not_fit);
