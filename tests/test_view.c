@@ -90,7 +90,7 @@ static void shows_the_header_and_cards(void)
 
   draw(&state, WIDTH, HEIGHT);
   expect_shown("processik  8 cores");
-  expect_shown("live");
+  expect_hidden("live");
   expect_shown("90.0%");
   expect_shown("all cores");
   expect_shown("6.0M");
@@ -148,7 +148,6 @@ static void shows_a_skeleton_while_loading(void)
   state.loading = true;
   state.frame = 3;
   draw(&state, WIDTH, HEIGHT);
-  expect_shown("sampling");
   expect_shown("\u2584\u2584\u2584");
   expect_hidden("alpha");
   expect_hidden("sorted by");
@@ -260,7 +259,6 @@ static void cuts_a_notice_that_is_too_long(void)
   draw(&state, 80, HEIGHT);
   expect_shown("8 cores   \u25CF 000");
   expect_shown("000   ");
-  expect_shown("live");
 }
 
 static void ignores_a_notice_without_readable_text(void)
@@ -269,8 +267,7 @@ static void ignores_a_notice_without_readable_text(void)
 
   snprintf(state.notice, sizeof(state.notice), "\xC3");
   draw(&state, WIDTH, HEIGHT);
-  TEST_ASSERT_EQUAL_HEX32(' ', terminal_glyph(WIDTH - 14, 1));
-  expect_shown("live");
+  TEST_ASSERT_EQUAL_HEX32(' ', terminal_glyph(WIDTH - 5, 1));
 }
 
 static void shows_the_filter_above_the_table(void)

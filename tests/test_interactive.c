@@ -146,7 +146,6 @@ static void runs_in_a_real_terminal(void)
   int terminal = -1;
   pid_t pid = start(&terminal, false);
 
-  TEST_ASSERT_TRUE(wait_for(terminal, "sampling"));
   TEST_ASSERT_TRUE(wait_for(terminal, "sorted by CPU"));
   press(terminal, "s");
   TEST_ASSERT_TRUE(wait_for(terminal, "Sort by"));

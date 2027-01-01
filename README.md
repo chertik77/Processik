@@ -13,7 +13,7 @@ processes from the keyboard.
 </div>
 
 ```
-  ◆ processik  8 cores                                                        ⠸ live
+  ◆ processik  8 cores
 
   ╭─ CPU ───────────────────╮ ╭─ Memory ────────────────╮ ╭─ Processes ─────────────╮
   │ 23.7%               ▂▃▃ │ │ 6.2G                    │ │ 510                     │

@@ -159,13 +159,12 @@ static void draws_badges_and_key_hints(void)
   expect_row(1, " esc  close");
 }
 
-static void draws_dots_and_spinner_frames(void)
+static void draws_dots(void)
 {
   draw_clear(BG);
   draw_dot(0, 0, THEME_RED, BG);
-  draw_spinner(1, 0, 0, THEME_ACCENT, BG);
-  draw_spinner(2, 0, 19, THEME_ACCENT, BG);
-  expect_row(0, "\u25CF\u280B\u280F");
+  expect_row(0, "\u25CF");
+  TEST_ASSERT_EQUAL_HEX32(THEME_RED, terminal_foreground(0, 0));
 }
 
 static void moves_a_highlight_across_the_skeleton(void)
@@ -243,7 +242,7 @@ int main(void)
   RUN_TEST(draws_a_chart_from_the_right);
   RUN_TEST(draws_a_flat_chart_without_a_maximum);
   RUN_TEST(draws_badges_and_key_hints);
-  RUN_TEST(draws_dots_and_spinner_frames);
+  RUN_TEST(draws_dots);
   RUN_TEST(moves_a_highlight_across_the_skeleton);
   RUN_TEST(dims_everything_but_keeps_the_text);
   RUN_TEST(presents_the_drawn_cells);

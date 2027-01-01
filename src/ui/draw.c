@@ -358,16 +358,6 @@ void draw_dot(int x, int y, uint32_t color, uint32_t background)
   put(x, y, GLYPH_DOT, color, background);
 }
 
-void draw_spinner(int x, int y, int frame, uint32_t color, uint32_t background)
-{
-  static const uint32_t frames[] = {
-      0x280B, 0x2819, 0x2839, 0x2838, 0x283C,
-      0x2834, 0x2826, 0x2827, 0x2807, 0x280F,
-  };
-
-  put(x, y, frames[frame % 10], color, background);
-}
-
 void draw_skeleton(int x, int y, int width, int frame, uint32_t background)
 {
   int highlight = (frame * 2) % (width + 24);

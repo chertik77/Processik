@@ -48,8 +48,6 @@ int draw_key_hint_width(const char *key, const char *label);
 
 void draw_dot(int x, int y, uint32_t color, uint32_t background);
 
-void draw_spinner(int x, int y, int frame, uint32_t color, uint32_t background);
-
 void draw_skeleton(int x, int y, int width, int frame, uint32_t background);
 
 void draw_dim(uint32_t color);

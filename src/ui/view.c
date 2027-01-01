@@ -83,19 +83,13 @@ static void draw_header(const ViewState *state, int width)
   snprintf(cores, sizeof(cores), "%d cores", state->system.cpu_count);
   draw_text(15, 1, 16, THEME_DIM, THEME_BACKGROUND, cores);
 
-  const char *status = state->loading ? "sampling" : "live";
-  int status_x = width - 3 - draw_text_width(status);
-
-  draw_spinner(status_x - 2, 1, state->frame, THEME_ACCENT, THEME_BACKGROUND);
-  draw_text(status_x, 1, 16, THEME_SUBTLE, THEME_BACKGROUND, status);
-
   if (state->notice[0] == '\0')
   {
     return;
   }
 
   int left = 15 + draw_text_width(cores) + 5;
-  int right = status_x - 5;
+  int right = width - 3;
   int notice_width = draw_text_width(state->notice);
 
   if (notice_width > right - left)
