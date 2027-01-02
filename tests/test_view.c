@@ -557,7 +557,8 @@ static void asks_for_confirmation(void)
   ViewDialog dialog = {
       .open = true,
       .title = "Terminate this process?",
-      .message = "alpha (PID 100) will receive SIGTERM.",
+      .name = "alpha",
+      .message = " (PID 100) will receive SIGTERM.",
       .detail = "It gets a chance to save its work and exit.",
       .confirm = "Terminate",
   };
@@ -565,13 +566,13 @@ static void asks_for_confirmation(void)
   state.dialog = dialog;
   draw(&state, WIDTH, HEIGHT);
   expect_shown(dialog.title);
-  expect_shown(dialog.message);
+  expect_shown("  alpha (PID 100) will receive SIGTERM.  ");
   expect_shown(dialog.detail);
   expect_shown(" n Cancel ");
   expect_shown(" y Terminate ");
-  snprintf(state.dialog.message, sizeof(state.dialog.message), "%0*d", 90, 0);
+  snprintf(state.dialog.name, sizeof(state.dialog.name), "%0*d", 60, 0);
   draw(&state, WIDTH, HEIGHT);
-  expect_shown("000\u2026  \u2502");
+  expect_shown("000\u2026 (PID 100) will receive SIGTERM.  \u2502");
   TEST_ASSERT_EQUAL_HEX32(THEME_OVERLAY, terminal_foreground(4, 1));
 }
 

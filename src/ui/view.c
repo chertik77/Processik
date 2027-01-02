@@ -716,8 +716,14 @@ static void draw_dialog(const ViewDialog *dialog, int width, int height)
   draw_box(x, y, dialog_width, dialog_height, THEME_DIM);
   draw_text(x + 3, y + 2, inner, THEME_FOREGROUND | DRAW_BOLD, THEME_BACKGROUND,
             dialog->title);
-  draw_text_clipped(x + 3, y + 4, inner, THEME_MUTED, THEME_BACKGROUND,
-                    dialog->message);
+
+  int message_width = draw_text_width(dialog->message);
+  int name_width =
+      draw_text_clipped(x + 3, y + 4, inner - message_width, THEME_MUTED,
+                        THEME_BACKGROUND, dialog->name);
+
+  draw_text(x + 3 + name_width, y + 4, message_width, THEME_MUTED,
+            THEME_BACKGROUND, dialog->message);
   draw_text(x + 3, y + 5, inner, THEME_SUBTLE, THEME_BACKGROUND,
             dialog->detail);
 

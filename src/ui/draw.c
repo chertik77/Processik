@@ -245,18 +245,18 @@ int draw_text_width(const char *text)
   return width;
 }
 
-void draw_text_clipped(int x, int y, int max_width, uint32_t foreground,
-                       uint32_t background, const char *text)
+int draw_text_clipped(int x, int y, int max_width, uint32_t foreground,
+                      uint32_t background, const char *text)
 {
   if (draw_text_width(text) <= max_width)
   {
-    draw_text(x, y, max_width, foreground, background, text);
-    return;
+    return draw_text(x, y, max_width, foreground, background, text);
   }
 
   int written = draw_text(x, y, max_width - 1, foreground, background, text);
 
   put(x + written, y, 0x2026, foreground, background);
+  return written + 1;
 }
 
 void draw_hline(int x, int y, int width, uint32_t color, uint32_t background)

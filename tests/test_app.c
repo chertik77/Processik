@@ -634,7 +634,8 @@ static void terminates_after_a_confirmation(void)
   press(&app, 'x');
   TEST_ASSERT_TRUE(app.view.dialog.open);
   TEST_ASSERT_EQUAL_STRING("Terminate this process?", app.view.dialog.title);
-  TEST_ASSERT_EQUAL_STRING("bravo (PID 200) will receive SIGTERM.",
+  TEST_ASSERT_EQUAL_STRING("bravo", app.view.dialog.name);
+  TEST_ASSERT_EQUAL_STRING(" (PID 200) will receive SIGTERM.",
                            app.view.dialog.message);
   TEST_ASSERT_EQUAL_STRING("Terminate", app.view.dialog.confirm);
   TEST_ASSERT_EQUAL_INT(0, sent_pid);

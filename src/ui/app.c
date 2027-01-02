@@ -293,8 +293,9 @@ static void ask_to_end(App *app, ControlAction action)
   dialog->open = true;
   snprintf(dialog->title, sizeof(dialog->title), "%s",
            force ? "Force kill this process?" : "Terminate this process?");
+  snprintf(dialog->name, sizeof(dialog->name), "%s", process->name);
   snprintf(dialog->message, sizeof(dialog->message),
-           "%s (PID %d) will receive %s.", process->name, process->pid,
+           " (PID %d) will receive %s.", process->pid,
            control_signal_name(action));
   snprintf(dialog->detail, sizeof(dialog->detail), "%s",
            force ? "It stops at once and can't clean up."
