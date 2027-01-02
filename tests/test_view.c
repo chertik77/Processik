@@ -535,6 +535,10 @@ static void explains_missing_history(void)
   draw(&state, WIDTH, HEIGHT);
   expect_shown("No usage data for this process.");
   expect_shown("Run with sudo");
+  items[7].state = 'Z';
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("It has exited");
+  expect_hidden("sudo");
 }
 
 static void skips_details_without_a_selection(void)

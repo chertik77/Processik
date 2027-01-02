@@ -678,8 +678,12 @@ static void draw_detail(const ViewState *state, int width, int height)
 
     if (!process->has_usage)
     {
-      draw_text(left, y + 6, inner, THEME_SUBTLE, THEME_BACKGROUND,
-                "Run with sudo to see processes of other users.");
+      const char *reason =
+          process->state == 'Z'
+              ? "It has exited, but its parent hasn't noticed yet."
+              : "Run with sudo to see processes of other users.";
+
+      draw_text(left, y + 6, inner, THEME_SUBTLE, THEME_BACKGROUND, reason);
     }
 
     return;

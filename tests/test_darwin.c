@@ -44,14 +44,20 @@ typedef struct FakeProcess
 
 static const FakeProcess *fake;
 
-static int fake_proc_pidinfo(int pid, int flavor, void *out, int size)
+static int fake_proc_pidinfo(int pid, int flavor, int argument, void *out,
+                             int size)
 {
   if (fake == NULL)
   {
-    return proc_pidinfo(pid, flavor, 0, out, size);
+    return proc_pidinfo(pid, flavor, argument, out, size);
   }
 
   memset(out, 0, size);
+
+  if (fake->status == SZOMB && argument == 0)
+  {
+    return 0;
+  }
 
   if (flavor == PROC_PIDTBSDINFO && fake->full_info)
   {
@@ -157,7 +163,7 @@ static int fake_sysctl(int *mib, void *out, size_t *size)
 #define sysctl(mib, length, out, size, new_value, new_size)                    \
   fake_sysctl(mib, out, size)
 #define proc_pidinfo(pid, flavor, argument, out, size)                         \
-  fake_proc_pidinfo(pid, flavor, out, size)
+  fake_proc_pidinfo(pid, flavor, argument, out, size)
 #define proc_pidpath(pid, out, size) fake_proc_pidpath(pid, out, size)
 #define proc_listpids(type, argument, pids, size) fake_proc_listpids(pids, size)
 

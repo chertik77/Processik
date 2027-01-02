@@ -110,6 +110,17 @@ static void reports_a_missing_process(void)
                         platform_read_command(-1, command, sizeof(command)));
 }
 
+static void sees_a_zombie(void)
+{
+  Process zombie = {0};
+  siginfo_t info;
+
+  TEST_ASSERT_EQUAL_INT(0, kill(pid, SIGKILL));
+  TEST_ASSERT_EQUAL_INT(0, waitid(P_PID, pid, &info, WEXITED | WNOWAIT));
+  TEST_ASSERT_TRUE(find_process(pid, &zombie));
+  TEST_ASSERT_EQUAL_CHAR('Z', zombie.state);
+}
+
 int main(void)
 {
   UNITY_BEGIN();
@@ -119,5 +130,6 @@ int main(void)
   RUN_TEST(reads_system_wide_usage);
   RUN_TEST(reads_the_command_of_a_process);
   RUN_TEST(reports_a_missing_process);
+  RUN_TEST(sees_a_zombie);
   return UNITY_END();
 }

@@ -11,6 +11,8 @@
 #include "command.h"
 #include "platform/platform.h"
 
+#define FIND_ZOMBIES 1
+
 static mach_timebase_info_data_t timebase;
 static mach_port_t host;
 static unsigned long long page_size;
@@ -79,7 +81,8 @@ static int read_name(pid_t pid, Process *process)
 {
   struct proc_bsdinfo info;
 
-  int bytes = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, sizeof(info));
+  int bytes =
+      proc_pidinfo(pid, PROC_PIDTBSDINFO, FIND_ZOMBIES, &info, sizeof(info));
 
   if (bytes > 0)
   {
@@ -98,7 +101,7 @@ static int read_name(pid_t pid, Process *process)
 
   struct proc_bsdshortinfo short_info;
 
-  bytes = proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, 0, &short_info,
+  bytes = proc_pidinfo(pid, PROC_PIDT_SHORTBSDINFO, FIND_ZOMBIES, &short_info,
                        sizeof(short_info));
 
   if (bytes > 0)
