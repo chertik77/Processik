@@ -523,12 +523,17 @@ static void draw_footer(const ViewState *state, int width, int height)
   snprintf(position, sizeof(position), "%d / %d", state->selected + 1,
            state->visible_count);
 
-  int position_x = width - 3 - draw_text_width(position);
+  int position_width = draw_text_width(position);
+  int position_x = width - 3 - position_width;
 
   if (position_x >= x)
   {
     draw_text(position_x, y, 32, THEME_DIM, THEME_BACKGROUND, position);
+    return;
   }
+
+  draw_badge(width - 6 - position_width, y - 1, position, THEME_DIM,
+             THEME_BACKGROUND);
 }
 
 static void add_to_bar(Section *section, const History *history, int position,

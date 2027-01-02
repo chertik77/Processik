@@ -320,13 +320,18 @@ static void scrolls_to_the_selected_row(void)
   expect_hidden("golf");
 }
 
-static void hides_the_position_when_it_does_not_fit(void)
+static void moves_the_position_when_it_does_not_fit(void)
 {
   ViewState state = make_state();
+  int x = 0;
+  int y = 0;
 
+  draw(&state, WIDTH, HEIGHT);
+  TEST_ASSERT_TRUE(terminal_find("1 / 8", &x, &y));
+  TEST_ASSERT_EQUAL_INT(HEIGHT - 1, y);
   draw(&state, 80, HEIGHT);
   expect_shown("quit");
-  expect_hidden("1 / 8");
+  expect_shown("\u2500 1 / 8 \u2500\u256F");
 }
 
 static void shows_notices_by_kind(void)
@@ -651,7 +656,7 @@ int main(void)
   RUN_TEST(ends_a_name_that_does_not_fit);
   RUN_TEST(highlights_the_selected_row);
   RUN_TEST(scrolls_to_the_selected_row);
-  RUN_TEST(hides_the_position_when_it_does_not_fit);
+  RUN_TEST(moves_the_position_when_it_does_not_fit);
   RUN_TEST(shows_notices_by_kind);
   RUN_TEST(cuts_a_notice_that_is_too_long);
   RUN_TEST(ignores_a_notice_without_readable_text);
