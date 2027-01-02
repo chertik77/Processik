@@ -10,7 +10,7 @@ endif
 
 OPTFLAGS ?= -O2 -g
 CFLAGS    = -std=c17 $(WARNINGS) -Werror $(OPTFLAGS)
-CPPFLAGS  = -Isrc -isystem vendor/termbox2 -DTB_OPT_ATTR_W=32
+CPPFLAGS  = -Isrc -isystem vendor/termbox2 -DTB_OPT_ATTR_W=32 -DTB_OPT_EGC
 DEPFLAGS  = -MMD -MP
 
 UNAME = $(shell uname -s)

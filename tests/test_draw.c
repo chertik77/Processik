@@ -64,6 +64,68 @@ static void stops_at_text_cut_inside_a_character(void)
   expect_row(0, "ab ");
 }
 
+static void gives_wide_characters_two_columns(void)
+{
+  const char *name = "\u65E5\u672Cgo";
+
+  draw_clear(BG);
+  TEST_ASSERT_EQUAL_INT(6, draw_text_width(name));
+  TEST_ASSERT_EQUAL_INT(6, draw_text(0, 0, 10, THEME_GREEN, BG, name));
+  TEST_ASSERT_EQUAL_HEX32(0x65E5, terminal_glyph(0, 0));
+  TEST_ASSERT_EQUAL_HEX32(' ', terminal_glyph(1, 0));
+  TEST_ASSERT_EQUAL_HEX32(0x672C, terminal_glyph(2, 0));
+  TEST_ASSERT_EQUAL_HEX32('g', terminal_glyph(4, 0));
+  TEST_ASSERT_EQUAL_INT(2, draw_text(0, 1, 3, THEME_GREEN, BG, name));
+  TEST_ASSERT_EQUAL_HEX32(' ', terminal_glyph(2, 1));
+  draw_text_clipped(0, 2, 5, THEME_GREEN, BG, name);
+  TEST_ASSERT_EQUAL_HEX32(0x2026, terminal_glyph(4, 2));
+}
+
+static void clears_wide_characters_cut_in_half(void)
+{
+  draw_clear(BG);
+  draw_text(0, 0, 10, THEME_GREEN, BG, "\u65E5\u672C");
+  draw_text(1, 0, 1, THEME_GREEN, BG, "a");
+  TEST_ASSERT_EQUAL_HEX32(' ', terminal_glyph(0, 0));
+  TEST_ASSERT_EQUAL_HEX32('a', terminal_glyph(1, 0));
+  TEST_ASSERT_EQUAL_HEX32(0x672C, terminal_glyph(2, 0));
+}
+
+static void expect_accent(int x, int y, uint32_t accent)
+{
+  struct tb_cell *cell = NULL;
+
+  TEST_ASSERT_EQUAL_INT(TB_OK, tb_get_cell(x, y, 1, &cell));
+  TEST_ASSERT_EQUAL_INT(2, cell->nech);
+  TEST_ASSERT_EQUAL_HEX32(accent, cell->ech[1]);
+}
+
+static void keeps_accents_on_their_letter(void)
+{
+  const char *name = "Cafe\u0301";
+
+  draw_clear(BG);
+  TEST_ASSERT_EQUAL_INT(4, draw_text_width(name));
+  TEST_ASSERT_EQUAL_INT(4, draw_text(0, 0, 4, THEME_GREEN, BG, name));
+  expect_row(0, "Cafe ");
+  expect_accent(3, 0, 0x301);
+  draw_dim(THEME_OVERLAY);
+  expect_accent(3, 0, 0x301);
+  TEST_ASSERT_EQUAL_HEX32(THEME_OVERLAY, terminal_foreground(3, 0));
+  TEST_ASSERT_EQUAL_INT(1, draw_text(0, 1, 9, THEME_GREEN, BG, "\u0301a"));
+  expect_row(1, "a ");
+}
+
+static void skips_invisible_characters(void)
+{
+  const char *name = "a\u200D\u202E\u202C\uFE0Fb\U0001F3FDc";
+
+  draw_clear(BG);
+  TEST_ASSERT_EQUAL_INT(3, draw_text_width(name));
+  TEST_ASSERT_EQUAL_INT(3, draw_text(0, 0, 9, THEME_GREEN, BG, name));
+  expect_row(0, "abc ");
+}
+
 static void clips_long_text_with_an_ellipsis(void)
 {
   draw_clear(BG);
@@ -275,6 +337,10 @@ int main(void)
   RUN_TEST(writes_text_up_to_the_limit);
   RUN_TEST(replaces_control_characters);
   RUN_TEST(stops_at_text_cut_inside_a_character);
+  RUN_TEST(gives_wide_characters_two_columns);
+  RUN_TEST(clears_wide_characters_cut_in_half);
+  RUN_TEST(keeps_accents_on_their_letter);
+  RUN_TEST(skips_invisible_characters);
   RUN_TEST(clips_long_text_with_an_ellipsis);
   RUN_TEST(draws_a_box_with_round_corners);
   RUN_TEST(draws_a_card_with_an_optional_title);
