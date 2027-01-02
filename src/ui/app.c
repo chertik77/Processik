@@ -1,5 +1,6 @@
 #include "ui/app.h"
 
+#include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +38,30 @@ typedef struct App
   bool following;
   bool running;
 } App;
+
+static volatile sig_atomic_t stop_requested;
+
+static void request_stop(int signal_number)
+{
+  (void)signal_number;
+  stop_requested = 1;
+}
+
+static void stop_on_signals(void)
+{
+  const int signals[] = {SIGTERM, SIGHUP, SIGINT, SIGQUIT};
+  struct sigaction action;
+
+  memset(&action, 0, sizeof(action));
+  action.sa_handler = request_stop;
+  sigemptyset(&action.sa_mask);
+  stop_requested = 0;
+
+  for (int i = 0; i < 4; i++)
+  {
+    sigaction(signals[i], &action, NULL);
+  }
+}
 
 static Process *selected_process(App *app)
 {
@@ -556,6 +581,8 @@ static bool supports_truecolor(void)
 
 int app_run(SortKey sort_key)
 {
+  stop_on_signals();
+
   if (tb_init() != TB_OK)
   {
     return -1;
@@ -575,7 +602,7 @@ int app_run(SortKey sort_key)
   app.view.loading = true;
   app.running = true;
 
-  while (app.running)
+  while (app.running && stop_requested == 0)
   {
     unsigned long long now = clock_now_ns();
 
