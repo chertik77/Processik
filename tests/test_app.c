@@ -967,10 +967,29 @@ static void expect_colors(const char *colorterm, bool truecolor)
 
 static void detects_truecolor_terminals(void)
 {
+  unsetenv("STY");
+  setenv("TERM", "xterm-256color", 1);
   expect_colors("truecolor", true);
   expect_colors("24bit", true);
   expect_colors("256color", false);
   expect_colors(NULL, false);
+}
+
+static void uses_fewer_colors_inside_screen(void)
+{
+  unsetenv("TMUX");
+  setenv("TERM", "screen.xterm-256color", 1);
+  expect_colors("truecolor", false);
+  setenv("TMUX", "/tmp/tmux", 1);
+  expect_colors("truecolor", true);
+  setenv("STY", "1234.screen", 1);
+  expect_colors("truecolor", false);
+  unsetenv("STY");
+  unsetenv("TMUX");
+  unsetenv("TERM");
+  expect_colors("truecolor", true);
+  setenv("TERM", "xterm-256color", 1);
+  expect_colors("truecolor", true);
 }
 
 int main(void)
@@ -1015,5 +1034,6 @@ int main(void)
   RUN_TEST(fails_without_a_terminal);
   RUN_TEST(runs_until_the_user_quits);
   RUN_TEST(detects_truecolor_terminals);
+  RUN_TEST(uses_fewer_colors_inside_screen);
   return UNITY_END();
 }

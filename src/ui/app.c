@@ -520,11 +520,28 @@ static void handle_key(App *app, const struct tb_event *event)
   }
 }
 
+static bool inside_screen(void)
+{
+  const char *term = getenv("TERM");
+
+  if (getenv("STY") != NULL)
+  {
+    return true;
+  }
+
+  if (term == NULL || getenv("TMUX") != NULL)
+  {
+    return false;
+  }
+
+  return strncmp(term, "screen", strlen("screen")) == 0;
+}
+
 static bool supports_truecolor(void)
 {
   const char *colorterm = getenv("COLORTERM");
 
-  if (colorterm == NULL)
+  if (colorterm == NULL || inside_screen())
   {
     return false;
   }
