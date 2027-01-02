@@ -598,6 +598,8 @@ static void explains_missing_history(void)
   draw(&state, WIDTH, HEIGHT);
   expect_shown("No usage data for this process.");
   expect_shown("Run with sudo");
+  TEST_ASSERT_EQUAL_HEX32(0x256D, terminal_glyph(13, 10));
+  TEST_ASSERT_EQUAL_HEX32(0x256F, terminal_glyph(85, 19));
   items[7].state = 'Z';
   draw(&state, WIDTH, HEIGHT);
   expect_shown("It has exited");

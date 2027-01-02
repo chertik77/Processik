@@ -681,6 +681,12 @@ static void draw_detail(const ViewState *state, int width, int height)
   int rows = roomy ? 4 : 3;
   int panel_width = CHART_X + CHART_WIDTH + 6;
   int panel_height = roomy ? 20 : 17;
+
+  if (history->count == 0 && !process->has_usage)
+  {
+    panel_height = 10;
+  }
+
   int x = (width - panel_width) / 2;
   int y = (height - panel_height) / 2;
   int inner = panel_width - 6;
