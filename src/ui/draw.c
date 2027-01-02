@@ -1,5 +1,6 @@
 #include "ui/draw.h"
 
+#include <string.h>
 #include <termbox2.h>
 
 #include "ui/theme.h"
@@ -15,6 +16,8 @@
 #define GLYPH_LOWER_BLOCK  0x2581
 #define GLYPH_HALF_BLOCK   0x2584
 #define GLYPH_DOT          0x25CF
+
+#define CLUSTER_SIZE 8
 
 static bool truecolor = true;
 
@@ -88,6 +91,13 @@ static uintattr_t attribute(uint32_t color)
 static void put(int x, int y, uint32_t glyph, uint32_t foreground,
                 uint32_t background)
 {
+  struct tb_cell *left = NULL;
+
+  if (tb_get_cell(x - 1, y, 1, &left) == TB_OK && tb_wcwidth(left->ch) == 2)
+  {
+    tb_set_cell(x - 1, y, ' ', left->fg, left->bg);
+  }
+
   tb_set_cell(x, y, glyph, attribute(foreground), attribute(background));
 }
 
@@ -123,29 +133,91 @@ void draw_fill(int x, int y, int width, int height, uint32_t background)
   }
 }
 
+static bool is_between(uint32_t glyph, uint32_t first, uint32_t last)
+{
+  if (glyph < first)
+  {
+    return false;
+  }
+
+  return glyph <= last;
+}
+
+static bool is_invisible(uint32_t glyph)
+{
+  if (is_between(glyph, 0x200B, 0x200F) || is_between(glyph, 0x202A, 0x202E))
+  {
+    return true;
+  }
+
+  if (is_between(glyph, 0xFE00, 0xFE0F) || is_between(glyph, 0x1F3FB, 0x1F3FF))
+  {
+    return true;
+  }
+
+  return false;
+}
+
+static int next_glyph(const char *text, uint32_t *glyph, int *width)
+{
+  int length = tb_utf8_char_to_unicode(glyph, text);
+
+  if (length <= 0)
+  {
+    return 0;
+  }
+
+  if (is_invisible(*glyph))
+  {
+    *glyph = 0;
+    *width = 0;
+    return length;
+  }
+
+  if (!tb_iswprint(*glyph))
+  {
+    *glyph = '?';
+  }
+
+  *width = tb_wcwidth(*glyph);
+  return length;
+}
+
 int draw_text(int x, int y, int max_width, uint32_t foreground,
               uint32_t background, const char *text)
 {
   int width = 0;
+  int last_x = x;
 
-  while (*text != '\0' && width < max_width)
+  while (*text != '\0')
   {
     uint32_t glyph = 0;
-    int length = tb_utf8_char_to_unicode(&glyph, text);
+    int glyph_width = 0;
+    int length = next_glyph(text, &glyph, &glyph_width);
 
-    if (length <= 0)
+    if (length == 0 || width + glyph_width > max_width)
     {
       break;
     }
 
-    if (glyph < 32 || glyph == 127)
+    if (glyph_width > 0)
     {
-      glyph = '?';
+      last_x = x + width;
+
+      if (glyph_width == 2)
+      {
+        put(last_x + 1, y, ' ', foreground, background);
+      }
+
+      put(last_x, y, glyph, foreground, background);
+    }
+    else if (glyph != 0 && width > 0)
+    {
+      tb_extend_cell(last_x, y, glyph);
     }
 
-    put(x + width, y, glyph, foreground, background);
     text += length;
-    width++;
+    width += glyph_width;
   }
 
   return width;
@@ -158,32 +230,33 @@ int draw_text_width(const char *text)
   while (*text != '\0')
   {
     uint32_t glyph = 0;
-    int length = tb_utf8_char_to_unicode(&glyph, text);
+    int glyph_width = 0;
+    int length = next_glyph(text, &glyph, &glyph_width);
 
-    if (length <= 0)
+    if (length == 0)
     {
       break;
     }
 
     text += length;
-    width++;
+    width += glyph_width;
   }
 
   return width;
 }
 
-void draw_text_clipped(int x, int y, int max_width, uint32_t foreground,
-                       uint32_t background, const char *text)
+int draw_text_clipped(int x, int y, int max_width, uint32_t foreground,
+                      uint32_t background, const char *text)
 {
   if (draw_text_width(text) <= max_width)
   {
-    draw_text(x, y, max_width, foreground, background, text);
-    return;
+    return draw_text(x, y, max_width, foreground, background, text);
   }
 
   int written = draw_text(x, y, max_width - 1, foreground, background, text);
 
   put(x + written, y, 0x2026, foreground, background);
+  return written + 1;
 }
 
 void draw_hline(int x, int y, int width, uint32_t color, uint32_t background)
@@ -343,6 +416,24 @@ void draw_skeleton(int x, int y, int width, int frame, uint32_t background)
   }
 }
 
+static void recolor(int x, int y, const struct tb_cell *cell, uint32_t color)
+{
+  uintattr_t foreground = attribute(color);
+  uintattr_t background = attribute(THEME_BACKGROUND);
+
+  if (cell->nech == 0)
+  {
+    tb_set_cell(x, y, cell->ch, foreground, background);
+    return;
+  }
+
+  uint32_t cluster[CLUSTER_SIZE];
+  size_t length = cell->nech < CLUSTER_SIZE ? cell->nech : CLUSTER_SIZE;
+
+  memcpy(cluster, cell->ech, length * sizeof(uint32_t));
+  tb_set_cell_ex(x, y, cluster, length, foreground, background);
+}
+
 void draw_dim(uint32_t color)
 {
   int width = tb_width();
@@ -356,7 +447,7 @@ void draw_dim(uint32_t color)
 
       if (tb_get_cell(x, y, 1, &cell) == TB_OK && cell != NULL)
       {
-        put(x, y, cell->ch, color, THEME_BACKGROUND);
+        recolor(x, y, cell, color);
       }
     }
   }

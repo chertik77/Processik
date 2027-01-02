@@ -7,6 +7,7 @@
 #include <unity.h>
 
 #include "support/assertions.h"
+#include "support/capture.h"
 
 static bool realloc_fails;
 
@@ -39,6 +40,7 @@ static ControlAction sent_action;
 static int send_result;
 
 static int init_result;
+static const char *known_term;
 static int output_mode;
 static bool draws_truecolor;
 static int shutdowns;
@@ -153,7 +155,19 @@ void view_draw(ViewState *state)
 
 int tb_init(void)
 {
+  const char *term = getenv("TERM");
+
+  if (known_term != NULL && (term == NULL || strcmp(term, known_term) != 0))
+  {
+    return term == NULL ? TB_ERR_NO_TERM : TB_ERR_UNSUPPORTED_TERM;
+  }
+
   return init_result;
+}
+
+const char *tb_strerror(int error)
+{
+  return error == TB_ERR_INIT_OPEN ? "no terminal here" : "unknown terminal";
 }
 
 int tb_set_output_mode(int mode)
@@ -218,6 +232,7 @@ static void reset(void)
   sent_pid = 0;
   send_result = 0;
   init_result = TB_OK;
+  known_term = NULL;
   shutdowns = 0;
   script_length = 0;
   script_position = 0;
@@ -634,7 +649,8 @@ static void terminates_after_a_confirmation(void)
   press(&app, 'x');
   TEST_ASSERT_TRUE(app.view.dialog.open);
   TEST_ASSERT_EQUAL_STRING("Terminate this process?", app.view.dialog.title);
-  TEST_ASSERT_EQUAL_STRING("bravo (PID 200) will receive SIGTERM.",
+  TEST_ASSERT_EQUAL_STRING("bravo", app.view.dialog.name);
+  TEST_ASSERT_EQUAL_STRING(" (PID 200) will receive SIGTERM.",
                            app.view.dialog.message);
   TEST_ASSERT_EQUAL_STRING("Terminate", app.view.dialog.confirm);
   TEST_ASSERT_EQUAL_INT(0, sent_pid);
@@ -917,8 +933,25 @@ static void fails_without_a_terminal(void)
 {
   reset();
   init_result = TB_ERR_INIT_OPEN;
+  capture_start(stderr);
   TEST_ASSERT_EQUAL_INT(-1, app_run(SORT_CPU));
+  ASSERT_CONTAINS("can't open the terminal: no terminal here", capture_stop());
   TEST_ASSERT_EQUAL_INT(0, draws);
+}
+
+static void treats_unknown_terminals_as_xterm(void)
+{
+  reset();
+  known_term = "xterm-256color";
+  setenv("TERM", "foot", 1);
+  TEST_ASSERT_EQUAL_INT(0, app_run(SORT_CPU));
+  TEST_ASSERT_EQUAL_STRING("xterm-256color", getenv("TERM"));
+  unsetenv("TERM");
+  TEST_ASSERT_EQUAL_INT(0, app_run(SORT_CPU));
+  known_term = "something else";
+  capture_start(stderr);
+  TEST_ASSERT_EQUAL_INT(-1, app_run(SORT_CPU));
+  ASSERT_CONTAINS("can't open the terminal: unknown terminal", capture_stop());
 }
 
 static void runs_until_the_user_quits(void)
@@ -967,10 +1000,29 @@ static void expect_colors(const char *colorterm, bool truecolor)
 
 static void detects_truecolor_terminals(void)
 {
+  unsetenv("STY");
+  setenv("TERM", "xterm-256color", 1);
   expect_colors("truecolor", true);
   expect_colors("24bit", true);
   expect_colors("256color", false);
   expect_colors(NULL, false);
+}
+
+static void uses_fewer_colors_inside_screen(void)
+{
+  unsetenv("TMUX");
+  setenv("TERM", "screen.xterm-256color", 1);
+  expect_colors("truecolor", false);
+  setenv("TMUX", "/tmp/tmux", 1);
+  expect_colors("truecolor", true);
+  setenv("STY", "1234.screen", 1);
+  expect_colors("truecolor", false);
+  unsetenv("STY");
+  unsetenv("TMUX");
+  unsetenv("TERM");
+  expect_colors("truecolor", true);
+  setenv("TERM", "xterm-256color", 1);
+  expect_colors("truecolor", true);
 }
 
 int main(void)
@@ -1013,7 +1065,9 @@ int main(void)
   RUN_TEST(closes_details_when_the_process_exits);
   RUN_TEST(quits_from_the_keyboard);
   RUN_TEST(fails_without_a_terminal);
+  RUN_TEST(treats_unknown_terminals_as_xterm);
   RUN_TEST(runs_until_the_user_quits);
   RUN_TEST(detects_truecolor_terminals);
+  RUN_TEST(uses_fewer_colors_inside_screen);
   return UNITY_END();
 }

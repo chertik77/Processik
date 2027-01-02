@@ -98,6 +98,34 @@ static void shows_the_header_and_cards(void)
   expect_shown("1 stopped");
 }
 
+static void draw_counts(int running, int stopped)
+{
+  static Process many[300];
+  const ProcessList list = {many, running + stopped};
+  ViewState state = make_state();
+
+  for (int i = 0; i < list.count; i++)
+  {
+    many[i].state = i < running ? 'R' : 'T';
+  }
+
+  state.processes = &list;
+  state.visible_count = 0;
+  draw(&state, 80, HEIGHT);
+}
+
+static void keeps_the_counts_inside_the_card(void)
+{
+  draw_counts(9, 9);
+  expect_shown("\u2502  9 running   9 stopped \u2502");
+  TEST_ASSERT_EQUAL_HEX32(THEME_SURFACE, terminal_background(54, 6));
+  draw_counts(11, 12);
+  expect_shown("\u2502 11 running  12 stopped \u2502");
+  TEST_ASSERT_EQUAL_HEX32(THEME_BACKGROUND, terminal_background(54, 6));
+  draw_counts(150, 150);
+  expect_shown("\u2502 150 running  150 stop\u2026 \u2502");
+}
+
 static void colors_the_cpu_bar_by_load(void)
 {
   ViewState state = make_state();
@@ -227,15 +255,11 @@ static void offers_to_resume_a_paused_process(void)
   expect_shown("p  pause");
 }
 
-static void offers_to_pause_without_a_selection(void)
+static void offers_to_pause_while_loading(void)
 {
   ViewState state = make_state();
 
   state.selected = 1;
-  state.visible_count = 0;
-  draw(&state, WIDTH, HEIGHT);
-  expect_shown("p  pause");
-  state.visible_count = COUNT;
   state.loading = true;
   draw(&state, WIDTH, HEIGHT);
   expect_shown("p  pause");
@@ -292,13 +316,37 @@ static void scrolls_to_the_selected_row(void)
   expect_hidden("golf");
 }
 
-static void hides_the_position_when_it_does_not_fit(void)
+static void offers_only_useful_keys_without_results(void)
 {
   ViewState state = make_state();
 
+  state.visible_count = 0;
+  snprintf(state.query, sizeof(state.query), "nothing");
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown(" /  search    esc  clear    q  quit ");
+  expect_hidden("details");
+  expect_hidden("pause");
+  expect_hidden("end");
+  state.query[0] = '\0';
+  draw(&state, WIDTH, HEIGHT);
+  expect_hidden("clear");
+  state.loading = true;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("details");
+}
+
+static void moves_the_position_when_it_does_not_fit(void)
+{
+  ViewState state = make_state();
+  int x = 0;
+  int y = 0;
+
+  draw(&state, WIDTH, HEIGHT);
+  TEST_ASSERT_TRUE(terminal_find("1 / 8", &x, &y));
+  TEST_ASSERT_EQUAL_INT(HEIGHT - 1, y);
   draw(&state, 80, HEIGHT);
   expect_shown("quit");
-  expect_hidden("1 / 8");
+  expect_shown("\u2500 1 / 8 \u2500\u256F");
 }
 
 static void shows_notices_by_kind(void)
@@ -522,6 +570,21 @@ static void fits_the_details_in_a_small_window(void)
   TEST_ASSERT_EQUAL_HEX32(0x256F, terminal_glyph(75, 16));
 }
 
+static void shows_cpu_use_above_ten_cores(void)
+{
+  ViewState state = make_state();
+
+  items[0].cpu_percent = 1600.0;
+  history_push(&items[0].history, 1600.0, MEGABYTE);
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("\u2501  1600%  ");
+  expect_shown("\u2501  50.0%  ");
+  open_detail(&state, 0);
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("avg 1600% \u00B7 peak 1600%");
+  expect_shown("\u2502   1600%  ");
+}
+
 static void explains_missing_history(void)
 {
   ViewState state = make_state();
@@ -535,6 +598,12 @@ static void explains_missing_history(void)
   draw(&state, WIDTH, HEIGHT);
   expect_shown("No usage data for this process.");
   expect_shown("Run with sudo");
+  TEST_ASSERT_EQUAL_HEX32(0x256D, terminal_glyph(13, 10));
+  TEST_ASSERT_EQUAL_HEX32(0x256F, terminal_glyph(85, 19));
+  items[7].state = 'Z';
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("It has exited");
+  expect_hidden("sudo");
 }
 
 static void skips_details_without_a_selection(void)
@@ -553,7 +622,8 @@ static void asks_for_confirmation(void)
   ViewDialog dialog = {
       .open = true,
       .title = "Terminate this process?",
-      .message = "alpha (PID 100) will receive SIGTERM.",
+      .name = "alpha",
+      .message = " (PID 100) will receive SIGTERM.",
       .detail = "It gets a chance to save its work and exit.",
       .confirm = "Terminate",
   };
@@ -561,13 +631,13 @@ static void asks_for_confirmation(void)
   state.dialog = dialog;
   draw(&state, WIDTH, HEIGHT);
   expect_shown(dialog.title);
-  expect_shown(dialog.message);
+  expect_shown("  alpha (PID 100) will receive SIGTERM.  ");
   expect_shown(dialog.detail);
   expect_shown(" n Cancel ");
   expect_shown(" y Terminate ");
-  snprintf(state.dialog.message, sizeof(state.dialog.message), "%0*d", 90, 0);
+  snprintf(state.dialog.name, sizeof(state.dialog.name), "%0*d", 60, 0);
   draw(&state, WIDTH, HEIGHT);
-  expect_shown("000\u2026  \u2502");
+  expect_shown("000\u2026 (PID 100) will receive SIGTERM.  \u2502");
   TEST_ASSERT_EQUAL_HEX32(THEME_OVERLAY, terminal_foreground(4, 1));
 }
 
@@ -589,6 +659,7 @@ int main(void)
   UNITY_BEGIN();
   terminal_open(WIDTH, HEIGHT);
   RUN_TEST(shows_the_header_and_cards);
+  RUN_TEST(keeps_the_counts_inside_the_card);
   RUN_TEST(colors_the_cpu_bar_by_load);
   RUN_TEST(handles_missing_system_numbers);
   RUN_TEST(shows_a_skeleton_while_loading);
@@ -597,12 +668,13 @@ int main(void)
   RUN_TEST(marks_the_sorted_column);
   RUN_TEST(keeps_the_numbers_grey_in_every_sort);
   RUN_TEST(offers_to_resume_a_paused_process);
-  RUN_TEST(offers_to_pause_without_a_selection);
+  RUN_TEST(offers_to_pause_while_loading);
   RUN_TEST(draws_thin_bars_in_the_table);
   RUN_TEST(ends_a_name_that_does_not_fit);
   RUN_TEST(highlights_the_selected_row);
   RUN_TEST(scrolls_to_the_selected_row);
-  RUN_TEST(hides_the_position_when_it_does_not_fit);
+  RUN_TEST(offers_only_useful_keys_without_results);
+  RUN_TEST(moves_the_position_when_it_does_not_fit);
   RUN_TEST(shows_notices_by_kind);
   RUN_TEST(cuts_a_notice_that_is_too_long);
   RUN_TEST(ignores_a_notice_without_readable_text);
@@ -616,6 +688,7 @@ int main(void)
   RUN_TEST(labels_a_quiet_chart_with_one_percent);
   RUN_TEST(moves_bars_only_when_one_is_full);
   RUN_TEST(fits_the_details_in_a_small_window);
+  RUN_TEST(shows_cpu_use_above_ten_cores);
   RUN_TEST(explains_missing_history);
   RUN_TEST(skips_details_without_a_selection);
   RUN_TEST(asks_for_confirmation);

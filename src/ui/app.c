@@ -1,5 +1,6 @@
 #include "ui/app.h"
 
+#include <signal.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +38,30 @@ typedef struct App
   bool following;
   bool running;
 } App;
+
+static volatile sig_atomic_t stop_requested;
+
+static void request_stop(int signal_number)
+{
+  (void)signal_number;
+  stop_requested = 1;
+}
+
+static void stop_on_signals(void)
+{
+  const int signals[] = {SIGTERM, SIGHUP, SIGINT, SIGQUIT};
+  struct sigaction action;
+
+  memset(&action, 0, sizeof(action));
+  action.sa_handler = request_stop;
+  sigemptyset(&action.sa_mask);
+  stop_requested = 0;
+
+  for (int i = 0; i < 4; i++)
+  {
+    sigaction(signals[i], &action, NULL);
+  }
+}
 
 static Process *selected_process(App *app)
 {
@@ -268,8 +293,9 @@ static void ask_to_end(App *app, ControlAction action)
   dialog->open = true;
   snprintf(dialog->title, sizeof(dialog->title), "%s",
            force ? "Force kill this process?" : "Terminate this process?");
+  snprintf(dialog->name, sizeof(dialog->name), "%s", process->name);
   snprintf(dialog->message, sizeof(dialog->message),
-           "%s (PID %d) will receive %s.", process->name, process->pid,
+           " (PID %d) will receive %s.", process->pid,
            control_signal_name(action));
   snprintf(dialog->detail, sizeof(dialog->detail), "%s",
            force ? "It stops at once and can't clean up."
@@ -520,11 +546,28 @@ static void handle_key(App *app, const struct tb_event *event)
   }
 }
 
+static bool inside_screen(void)
+{
+  const char *term = getenv("TERM");
+
+  if (getenv("STY") != NULL)
+  {
+    return true;
+  }
+
+  if (term == NULL || getenv("TMUX") != NULL)
+  {
+    return false;
+  }
+
+  return strncmp(term, "screen", strlen("screen")) == 0;
+}
+
 static bool supports_truecolor(void)
 {
   const char *colorterm = getenv("COLORTERM");
 
-  if (colorterm == NULL)
+  if (colorterm == NULL || inside_screen())
   {
     return false;
   }
@@ -537,10 +580,29 @@ static bool supports_truecolor(void)
   return false;
 }
 
+static int open_terminal(void)
+{
+  int result = tb_init();
+
+  if (result == TB_ERR_NO_TERM || result == TB_ERR_UNSUPPORTED_TERM)
+  {
+    setenv("TERM", "xterm-256color", 1);
+    result = tb_init();
+  }
+
+  return result;
+}
+
 int app_run(SortKey sort_key)
 {
-  if (tb_init() != TB_OK)
+  stop_on_signals();
+
+  int result = open_terminal();
+
+  if (result != TB_OK)
   {
+    fprintf(stderr, "processik: can't open the terminal: %s\n",
+            tb_strerror(result));
     return -1;
   }
 
@@ -558,7 +620,7 @@ int app_run(SortKey sort_key)
   app.view.loading = true;
   app.running = true;
 
-  while (app.running)
+  while (app.running && stop_requested == 0)
   {
     unsigned long long now = clock_now_ns();
 

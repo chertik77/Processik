@@ -167,6 +167,21 @@ static void shows_the_view_when_the_output_is_piped(void)
   expect_clean_exit(pid, terminal);
 }
 
+static void restores_the_terminal_when_stopped(void)
+{
+  const int signals[] = {SIGTERM, SIGHUP, SIGINT, SIGQUIT};
+
+  for (int i = 0; i < 4; i++)
+  {
+    int terminal = -1;
+    pid_t pid = start(&terminal, false);
+
+    TEST_ASSERT_TRUE(wait_for(terminal, "sorted by CPU"));
+    TEST_ASSERT_EQUAL_INT(0, kill(pid, signals[i]));
+    expect_clean_exit(pid, terminal);
+  }
+}
+
 static void fails_without_a_terminal(void)
 {
   int status = 0;
@@ -190,6 +205,7 @@ int main(void)
   UNITY_BEGIN();
   RUN_TEST(runs_in_a_real_terminal);
   RUN_TEST(shows_the_view_when_the_output_is_piped);
+  RUN_TEST(restores_the_terminal_when_stopped);
   RUN_TEST(fails_without_a_terminal);
   return UNITY_END();
 }

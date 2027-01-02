@@ -23,3 +23,10 @@ void format_bytes(unsigned long long bytes, char *out, size_t out_size)
     snprintf(out, out_size, "%.1f%c", value, units[unit]);
   }
 }
+
+void format_percent(double percent, char *out, size_t out_size)
+{
+  int decimals = percent < 999.95 ? 1 : 0;
+
+  snprintf(out, out_size, "%.*f%%", decimals, percent);
+}

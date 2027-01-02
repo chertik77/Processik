@@ -15,7 +15,8 @@ typedef struct ViewDialog
 {
   bool open;
   char title[48];
-  char message[VIEW_NOTICE_SIZE];
+  char name[PROCESS_NAME_SIZE];
+  char message[48];
   char detail[VIEW_NOTICE_SIZE];
   char confirm[24];
 } ViewDialog;

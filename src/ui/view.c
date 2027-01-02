@@ -199,10 +199,21 @@ static void draw_tasks_card(const ViewState *state, int x, int width)
   snprintf(running, sizeof(running), "%d running", count_state(list, 'R'));
   snprintf(stopped, sizeof(stopped), "%d stopped", count_state(list, 'T'));
 
-  int badge_x = x + 2;
+  int text_width = draw_text_width(running) + draw_text_width(stopped);
+  int next_x = x + 2;
 
-  badge_x += draw_badge(badge_x, y + 3, running, THEME_GREEN, THEME_SURFACE);
-  draw_badge(badge_x + 1, y + 3, stopped, THEME_YELLOW, THEME_SURFACE);
+  if (text_width + 4 <= inner)
+  {
+    next_x += draw_badge(next_x, y + 3, running, THEME_GREEN, THEME_SURFACE);
+    draw_badge(next_x + 1, y + 3, stopped, THEME_YELLOW, THEME_SURFACE);
+    return;
+  }
+
+  next_x +=
+      draw_text(next_x, y + 3, inner, THEME_GREEN, THEME_BACKGROUND, running);
+  next_x += 2;
+  draw_text_clipped(next_x, y + 3, x + width - 2 - next_x, THEME_YELLOW,
+                    THEME_BACKGROUND, stopped);
 }
 
 static Columns table_columns(int width)
@@ -308,7 +319,11 @@ static void draw_row(const Process *process, const Columns *columns, int y,
 
     draw_progress(columns->cpu, y, CPU_BAR, cpu / 100.0, level_color(cpu),
                   background);
-    snprintf(text, sizeof(text), "%5.1f%%", cpu);
+
+    char percent[16];
+
+    format_percent(cpu, percent, sizeof(percent));
+    snprintf(text, sizeof(text), "%6s", percent);
     draw_text(columns->cpu + CPU_BAR + 1, y, 6, THEME_MUTED, background, text);
   }
   else
@@ -474,6 +489,20 @@ static bool can_resume(const ViewState *state)
   return process_is_paused(&state->processes->items[index]);
 }
 
+static void draw_empty_footer(const ViewState *state, int y)
+{
+  int x = 2;
+
+  x += draw_key_hint(x, y, "/", "search");
+
+  if (state->query[0] != '\0')
+  {
+    x += draw_key_hint(x, y, "esc", "clear");
+  }
+
+  draw_key_hint(x, y, "q", "quit");
+}
+
 static void draw_footer(const ViewState *state, int width, int height)
 {
   int y = height - 1;
@@ -491,6 +520,12 @@ static void draw_footer(const ViewState *state, int width, int height)
     return;
   }
 
+  if (!state->loading && state->visible_count == 0)
+  {
+    draw_empty_footer(state, y);
+    return;
+  }
+
   x += draw_key_hint(x, y, "\u21B5", "details");
   x += draw_key_hint(x, y, "/", "search");
   x += draw_key_hint(x, y, "s", "sort");
@@ -498,7 +533,7 @@ static void draw_footer(const ViewState *state, int width, int height)
   x += draw_key_hint(x, y, "x/X", "end");
   x += draw_key_hint(x, y, "q", "quit");
 
-  if (state->loading || state->visible_count == 0)
+  if (state->loading)
   {
     return;
   }
@@ -508,12 +543,17 @@ static void draw_footer(const ViewState *state, int width, int height)
   snprintf(position, sizeof(position), "%d / %d", state->selected + 1,
            state->visible_count);
 
-  int position_x = width - 3 - draw_text_width(position);
+  int position_width = draw_text_width(position);
+  int position_x = width - 3 - position_width;
 
   if (position_x >= x)
   {
     draw_text(position_x, y, 32, THEME_DIM, THEME_BACKGROUND, position);
+    return;
   }
+
+  draw_badge(width - 6 - position_width, y - 1, position, THEME_DIM,
+             THEME_BACKGROUND);
 }
 
 static void add_to_bar(Section *section, const History *history, int position,
@@ -550,12 +590,17 @@ static void build_cpu_section(const History *history, Section *section)
   }
 
   section->max = peak > 1.0 ? peak : 1.0;
-  snprintf(section->top, sizeof(section->top), "%.1f%%", section->max);
-  snprintf(section->middle, sizeof(section->middle), "%.1f%%",
-           section->max / 2);
-  snprintf(section->value, sizeof(section->value), "%.1f%%", latest);
-  snprintf(section->summary, sizeof(section->summary),
-           "avg %.1f%% \u00B7 peak %.1f%%", total / history->count, peak);
+  format_percent(section->max, section->top, sizeof(section->top));
+  format_percent(section->max / 2, section->middle, sizeof(section->middle));
+  format_percent(latest, section->value, sizeof(section->value));
+
+  char average_text[16];
+  char peak_text[16];
+
+  format_percent(total / history->count, average_text, sizeof(average_text));
+  format_percent(peak, peak_text, sizeof(peak_text));
+  snprintf(section->summary, sizeof(section->summary), "avg %s \u00B7 peak %s",
+           average_text, peak_text);
 }
 
 static void build_memory_section(const History *history, Section *section)
@@ -636,6 +681,12 @@ static void draw_detail(const ViewState *state, int width, int height)
   int rows = roomy ? 4 : 3;
   int panel_width = CHART_X + CHART_WIDTH + 6;
   int panel_height = roomy ? 20 : 17;
+
+  if (history->count == 0 && !process->has_usage)
+  {
+    panel_height = 10;
+  }
+
   int x = (width - panel_width) / 2;
   int y = (height - panel_height) / 2;
   int inner = panel_width - 6;
@@ -678,8 +729,12 @@ static void draw_detail(const ViewState *state, int width, int height)
 
     if (!process->has_usage)
     {
-      draw_text(left, y + 6, inner, THEME_SUBTLE, THEME_BACKGROUND,
-                "Run with sudo to see processes of other users.");
+      const char *reason =
+          process->state == 'Z'
+              ? "It has exited, but its parent hasn't noticed yet."
+              : "Run with sudo to see processes of other users.";
+
+      draw_text(left, y + 6, inner, THEME_SUBTLE, THEME_BACKGROUND, reason);
     }
 
     return;
@@ -712,8 +767,14 @@ static void draw_dialog(const ViewDialog *dialog, int width, int height)
   draw_box(x, y, dialog_width, dialog_height, THEME_DIM);
   draw_text(x + 3, y + 2, inner, THEME_FOREGROUND | DRAW_BOLD, THEME_BACKGROUND,
             dialog->title);
-  draw_text_clipped(x + 3, y + 4, inner, THEME_MUTED, THEME_BACKGROUND,
-                    dialog->message);
+
+  int message_width = draw_text_width(dialog->message);
+  int name_width =
+      draw_text_clipped(x + 3, y + 4, inner - message_width, THEME_MUTED,
+                        THEME_BACKGROUND, dialog->name);
+
+  draw_text(x + 3 + name_width, y + 4, message_width, THEME_MUTED,
+            THEME_BACKGROUND, dialog->message);
   draw_text(x + 3, y + 5, inner, THEME_SUBTLE, THEME_BACKGROUND,
             dialog->detail);
 

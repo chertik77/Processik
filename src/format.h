@@ -5,4 +5,6 @@
 
 void format_bytes(unsigned long long bytes, char *out, size_t out_size);
 
+void format_percent(double percent, char *out, size_t out_size);
+
 #endif

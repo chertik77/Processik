@@ -93,8 +93,7 @@ static void fails_when_the_terminal_does_not_open(void)
 {
   reset();
   app_result = -1;
-  expect_output("processik", stderr, EXIT_FAILURE,
-                "failed to open the terminal");
+  TEST_ASSERT_EQUAL_INT(EXIT_FAILURE, run("processik"));
 }
 
 int main(void)
