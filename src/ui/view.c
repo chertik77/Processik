@@ -199,10 +199,21 @@ static void draw_tasks_card(const ViewState *state, int x, int width)
   snprintf(running, sizeof(running), "%d running", count_state(list, 'R'));
   snprintf(stopped, sizeof(stopped), "%d stopped", count_state(list, 'T'));
 
-  int badge_x = x + 2;
+  int text_width = draw_text_width(running) + draw_text_width(stopped);
+  int next_x = x + 2;
 
-  badge_x += draw_badge(badge_x, y + 3, running, THEME_GREEN, THEME_SURFACE);
-  draw_badge(badge_x + 1, y + 3, stopped, THEME_YELLOW, THEME_SURFACE);
+  if (text_width + 4 <= inner)
+  {
+    next_x += draw_badge(next_x, y + 3, running, THEME_GREEN, THEME_SURFACE);
+    draw_badge(next_x + 1, y + 3, stopped, THEME_YELLOW, THEME_SURFACE);
+    return;
+  }
+
+  next_x +=
+      draw_text(next_x, y + 3, inner, THEME_GREEN, THEME_BACKGROUND, running);
+  next_x += 2;
+  draw_text_clipped(next_x, y + 3, x + width - 2 - next_x, THEME_YELLOW,
+                    THEME_BACKGROUND, stopped);
 }
 
 static Columns table_columns(int width)

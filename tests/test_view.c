@@ -98,6 +98,34 @@ static void shows_the_header_and_cards(void)
   expect_shown("1 stopped");
 }
 
+static void draw_counts(int running, int stopped)
+{
+  static Process many[300];
+  const ProcessList list = {many, running + stopped};
+  ViewState state = make_state();
+
+  for (int i = 0; i < list.count; i++)
+  {
+    many[i].state = i < running ? 'R' : 'T';
+  }
+
+  state.processes = &list;
+  state.visible_count = 0;
+  draw(&state, 80, HEIGHT);
+}
+
+static void keeps_the_counts_inside_the_card(void)
+{
+  draw_counts(9, 9);
+  expect_shown("\u2502  9 running   9 stopped \u2502");
+  TEST_ASSERT_EQUAL_HEX32(THEME_SURFACE, terminal_background(54, 6));
+  draw_counts(11, 12);
+  expect_shown("\u2502 11 running  12 stopped \u2502");
+  TEST_ASSERT_EQUAL_HEX32(THEME_BACKGROUND, terminal_background(54, 6));
+  draw_counts(150, 150);
+  expect_shown("\u2502 150 running  150 stop\u2026 \u2502");
+}
+
 static void colors_the_cpu_bar_by_load(void)
 {
   ViewState state = make_state();
@@ -594,6 +622,7 @@ int main(void)
   UNITY_BEGIN();
   terminal_open(WIDTH, HEIGHT);
   RUN_TEST(shows_the_header_and_cards);
+  RUN_TEST(keeps_the_counts_inside_the_card);
   RUN_TEST(colors_the_cpu_bar_by_load);
   RUN_TEST(handles_missing_system_numbers);
   RUN_TEST(shows_a_skeleton_while_loading);
