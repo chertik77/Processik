@@ -489,6 +489,20 @@ static bool can_resume(const ViewState *state)
   return process_is_paused(&state->processes->items[index]);
 }
 
+static void draw_empty_footer(const ViewState *state, int y)
+{
+  int x = 2;
+
+  x += draw_key_hint(x, y, "/", "search");
+
+  if (state->query[0] != '\0')
+  {
+    x += draw_key_hint(x, y, "esc", "clear");
+  }
+
+  draw_key_hint(x, y, "q", "quit");
+}
+
 static void draw_footer(const ViewState *state, int width, int height)
 {
   int y = height - 1;
@@ -506,6 +520,12 @@ static void draw_footer(const ViewState *state, int width, int height)
     return;
   }
 
+  if (!state->loading && state->visible_count == 0)
+  {
+    draw_empty_footer(state, y);
+    return;
+  }
+
   x += draw_key_hint(x, y, "\u21B5", "details");
   x += draw_key_hint(x, y, "/", "search");
   x += draw_key_hint(x, y, "s", "sort");
@@ -513,7 +533,7 @@ static void draw_footer(const ViewState *state, int width, int height)
   x += draw_key_hint(x, y, "x/X", "end");
   x += draw_key_hint(x, y, "q", "quit");
 
-  if (state->loading || state->visible_count == 0)
+  if (state->loading)
   {
     return;
   }

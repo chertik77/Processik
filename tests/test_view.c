@@ -255,15 +255,11 @@ static void offers_to_resume_a_paused_process(void)
   expect_shown("p  pause");
 }
 
-static void offers_to_pause_without_a_selection(void)
+static void offers_to_pause_while_loading(void)
 {
   ViewState state = make_state();
 
   state.selected = 1;
-  state.visible_count = 0;
-  draw(&state, WIDTH, HEIGHT);
-  expect_shown("p  pause");
-  state.visible_count = COUNT;
   state.loading = true;
   draw(&state, WIDTH, HEIGHT);
   expect_shown("p  pause");
@@ -318,6 +314,25 @@ static void scrolls_to_the_selected_row(void)
   TEST_ASSERT_EQUAL_INT(2, state.scroll);
   expect_shown("charlie");
   expect_hidden("golf");
+}
+
+static void offers_only_useful_keys_without_results(void)
+{
+  ViewState state = make_state();
+
+  state.visible_count = 0;
+  snprintf(state.query, sizeof(state.query), "nothing");
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown(" /  search    esc  clear    q  quit ");
+  expect_hidden("details");
+  expect_hidden("pause");
+  expect_hidden("end");
+  state.query[0] = '\0';
+  draw(&state, WIDTH, HEIGHT);
+  expect_hidden("clear");
+  state.loading = true;
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("details");
 }
 
 static void moves_the_position_when_it_does_not_fit(void)
@@ -651,11 +666,12 @@ int main(void)
   RUN_TEST(marks_the_sorted_column);
   RUN_TEST(keeps_the_numbers_grey_in_every_sort);
   RUN_TEST(offers_to_resume_a_paused_process);
-  RUN_TEST(offers_to_pause_without_a_selection);
+  RUN_TEST(offers_to_pause_while_loading);
   RUN_TEST(draws_thin_bars_in_the_table);
   RUN_TEST(ends_a_name_that_does_not_fit);
   RUN_TEST(highlights_the_selected_row);
   RUN_TEST(scrolls_to_the_selected_row);
+  RUN_TEST(offers_only_useful_keys_without_results);
   RUN_TEST(moves_the_position_when_it_does_not_fit);
   RUN_TEST(shows_notices_by_kind);
   RUN_TEST(cuts_a_notice_that_is_too_long);
