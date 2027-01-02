@@ -7,6 +7,7 @@
 #include <unity.h>
 
 #include "support/assertions.h"
+#include "support/capture.h"
 
 static bool realloc_fails;
 
@@ -39,6 +40,7 @@ static ControlAction sent_action;
 static int send_result;
 
 static int init_result;
+static const char *known_term;
 static int output_mode;
 static bool draws_truecolor;
 static int shutdowns;
@@ -153,7 +155,19 @@ void view_draw(ViewState *state)
 
 int tb_init(void)
 {
+  const char *term = getenv("TERM");
+
+  if (known_term != NULL && (term == NULL || strcmp(term, known_term) != 0))
+  {
+    return term == NULL ? TB_ERR_NO_TERM : TB_ERR_UNSUPPORTED_TERM;
+  }
+
   return init_result;
+}
+
+const char *tb_strerror(int error)
+{
+  return error == TB_ERR_INIT_OPEN ? "no terminal here" : "unknown terminal";
 }
 
 int tb_set_output_mode(int mode)
@@ -218,6 +232,7 @@ static void reset(void)
   sent_pid = 0;
   send_result = 0;
   init_result = TB_OK;
+  known_term = NULL;
   shutdowns = 0;
   script_length = 0;
   script_position = 0;
@@ -918,8 +933,25 @@ static void fails_without_a_terminal(void)
 {
   reset();
   init_result = TB_ERR_INIT_OPEN;
+  capture_start(stderr);
   TEST_ASSERT_EQUAL_INT(-1, app_run(SORT_CPU));
+  ASSERT_CONTAINS("can't open the terminal: no terminal here", capture_stop());
   TEST_ASSERT_EQUAL_INT(0, draws);
+}
+
+static void treats_unknown_terminals_as_xterm(void)
+{
+  reset();
+  known_term = "xterm-256color";
+  setenv("TERM", "foot", 1);
+  TEST_ASSERT_EQUAL_INT(0, app_run(SORT_CPU));
+  TEST_ASSERT_EQUAL_STRING("xterm-256color", getenv("TERM"));
+  unsetenv("TERM");
+  TEST_ASSERT_EQUAL_INT(0, app_run(SORT_CPU));
+  known_term = "something else";
+  capture_start(stderr);
+  TEST_ASSERT_EQUAL_INT(-1, app_run(SORT_CPU));
+  ASSERT_CONTAINS("can't open the terminal: unknown terminal", capture_stop());
 }
 
 static void runs_until_the_user_quits(void)
@@ -1033,6 +1065,7 @@ int main(void)
   RUN_TEST(closes_details_when_the_process_exits);
   RUN_TEST(quits_from_the_keyboard);
   RUN_TEST(fails_without_a_terminal);
+  RUN_TEST(treats_unknown_terminals_as_xterm);
   RUN_TEST(runs_until_the_user_quits);
   RUN_TEST(detects_truecolor_terminals);
   RUN_TEST(uses_fewer_colors_inside_screen);

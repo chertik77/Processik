@@ -580,12 +580,29 @@ static bool supports_truecolor(void)
   return false;
 }
 
+static int open_terminal(void)
+{
+  int result = tb_init();
+
+  if (result == TB_ERR_NO_TERM || result == TB_ERR_UNSUPPORTED_TERM)
+  {
+    setenv("TERM", "xterm-256color", 1);
+    result = tb_init();
+  }
+
+  return result;
+}
+
 int app_run(SortKey sort_key)
 {
   stop_on_signals();
 
-  if (tb_init() != TB_OK)
+  int result = open_terminal();
+
+  if (result != TB_OK)
   {
+    fprintf(stderr, "processik: can't open the terminal: %s\n",
+            tb_strerror(result));
     return -1;
   }
 

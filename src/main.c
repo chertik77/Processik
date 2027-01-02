@@ -34,11 +34,5 @@ int main(int argc, char **argv)
     return EXIT_FAILURE;
   }
 
-  if (app_run(options.sort_key) != 0)
-  {
-    fprintf(stderr, "processik: failed to open the terminal\n");
-    return EXIT_FAILURE;
-  }
-
-  return EXIT_SUCCESS;
+  return app_run(options.sort_key) == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
