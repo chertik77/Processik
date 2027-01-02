@@ -58,9 +58,7 @@ static ViewState make_state(void)
   state.system.cpu_count = 8;
   state.system.memory_used_bytes = 6 * MEGABYTE;
   state.system.memory_total_bytes = 8 * MEGABYTE;
-  state.cpu_history[0] = 20.0;
-  state.cpu_history[1] = 90.0;
-  state.history_count = 2;
+  state.cpu_percent = 90.0;
   return state;
 }
 
@@ -106,34 +104,19 @@ static void colors_the_cpu_bar_by_load(void)
 
   draw(&state, WIDTH, HEIGHT);
   TEST_ASSERT_EQUAL_HEX32(THEME_RED, terminal_foreground(4, 6));
-  state.cpu_history[1] = 60.0;
+  state.cpu_percent = 60.0;
   draw(&state, WIDTH, HEIGHT);
   TEST_ASSERT_EQUAL_HEX32(THEME_YELLOW, terminal_foreground(4, 6));
-  state.cpu_history[1] = 10.0;
+  state.cpu_percent = 10.0;
   draw(&state, WIDTH, HEIGHT);
   TEST_ASSERT_EQUAL_HEX32(THEME_ACCENT, terminal_foreground(4, 6));
-}
-
-static void shows_only_recent_history_in_a_narrow_card(void)
-{
-  ViewState state = make_state();
-
-  for (int i = 0; i < VIEW_HISTORY_SIZE; i++)
-  {
-    state.cpu_history[i] = i < VIEW_HISTORY_SIZE - 10 ? 0.0 : 100.0;
-  }
-
-  state.history_count = VIEW_HISTORY_SIZE;
-  draw(&state, 80, HEIGHT);
-  expect_shown("\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588");
-  expect_hidden("\u2581\u2588");
 }
 
 static void handles_missing_system_numbers(void)
 {
   ViewState state = make_state();
 
-  state.history_count = 0;
+  state.cpu_percent = 0.0;
   state.system.memory_used_bytes = 0;
   state.system.memory_total_bytes = 0;
   draw(&state, WIDTH, HEIGHT);
@@ -607,7 +590,6 @@ int main(void)
   terminal_open(WIDTH, HEIGHT);
   RUN_TEST(shows_the_header_and_cards);
   RUN_TEST(colors_the_cpu_bar_by_load);
-  RUN_TEST(shows_only_recent_history_in_a_narrow_card);
   RUN_TEST(handles_missing_system_numbers);
   RUN_TEST(shows_a_skeleton_while_loading);
   RUN_TEST(shows_every_process_state);

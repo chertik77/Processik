@@ -33,9 +33,6 @@ void draw_card(int x, int y, int width, int height, const char *title);
 void draw_progress(int x, int y, int width, double fraction, uint32_t color,
                    uint32_t background);
 
-void draw_sparkline(int x, int y, const double *values, int count,
-                    uint32_t color, uint32_t background);
-
 void draw_bars(int x, int y, int height, const double *values, int count,
                double max, uint32_t dark, uint32_t light);
 

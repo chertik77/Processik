@@ -127,19 +127,6 @@ static void show_notice(App *app, bool is_error)
   app->notice_until = clock_now_ns() + NOTICE_NS;
 }
 
-static void push_history(ViewState *view, double value)
-{
-  if (view->history_count == VIEW_HISTORY_SIZE)
-  {
-    memmove(view->cpu_history, view->cpu_history + 1,
-            sizeof(double) * (VIEW_HISTORY_SIZE - 1));
-    view->history_count--;
-  }
-
-  view->cpu_history[view->history_count] = value;
-  view->history_count++;
-}
-
 static void sample(App *app)
 {
   ProcessList next = {NULL, 0};
@@ -166,7 +153,7 @@ static void sample(App *app)
   if (!first)
   {
     process_list_measure_cpu(&next, &app->processes, now - app->sampled_at);
-    push_history(&app->view, system_cpu_percent(&app->view.system, &system));
+    app->view.cpu_percent = system_cpu_percent(&app->view.system, &system);
   }
 
   process_list_free(&app->processes);

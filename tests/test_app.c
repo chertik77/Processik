@@ -295,8 +295,7 @@ static void loads_until_the_second_sample(void)
   sample_later(&app);
   TEST_ASSERT_FALSE(app.view.loading);
   TEST_ASSERT_EQUAL_INT(100, selected_pid(&app));
-  TEST_ASSERT_EQUAL_INT(1, app.view.history_count);
-  TEST_ASSERT_DOUBLE_WITHIN(0.001, 25.0, app.view.cpu_history[0]);
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 25.0, app.view.cpu_percent);
   finish(&app);
 }
 
@@ -328,7 +327,7 @@ static void keeps_the_last_list_when_sampling_fails(void)
   system_fails = true;
   sample_later(&app);
   TEST_ASSERT_EQUAL_INT(WORLD_SIZE, app.processes.count);
-  TEST_ASSERT_EQUAL_INT(1, app.view.history_count);
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 25.0, app.view.cpu_percent);
   finish(&app);
 }
 
@@ -342,24 +341,6 @@ static void shows_nothing_when_memory_runs_out(void)
   sample(&app);
   TEST_ASSERT_EQUAL_INT(0, app.view.visible_count);
   TEST_ASSERT_EQUAL_INT(-1, selected_pid(&app));
-  finish(&app);
-}
-
-static void drops_the_oldest_cpu_history(void)
-{
-  App app;
-
-  start(&app);
-
-  for (int i = 0; i < VIEW_HISTORY_SIZE; i++)
-  {
-    push_history(&app.view, i);
-  }
-
-  TEST_ASSERT_EQUAL_INT(VIEW_HISTORY_SIZE, app.view.history_count);
-  TEST_ASSERT_DOUBLE_WITHIN(0.001, 0.0, app.view.cpu_history[0]);
-  TEST_ASSERT_DOUBLE_WITHIN(0.001, VIEW_HISTORY_SIZE - 1,
-                            app.view.cpu_history[VIEW_HISTORY_SIZE - 1]);
   finish(&app);
 }
 
@@ -999,7 +980,6 @@ int main(void)
   RUN_TEST(ignores_actions_while_loading);
   RUN_TEST(keeps_the_last_list_when_sampling_fails);
   RUN_TEST(shows_nothing_when_memory_runs_out);
-  RUN_TEST(drops_the_oldest_cpu_history);
   RUN_TEST(moves_the_selection);
   RUN_TEST(follows_the_selected_process);
   RUN_TEST(stays_at_the_top_until_a_process_is_chosen);

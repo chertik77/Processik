@@ -41,12 +41,6 @@ typedef struct Columns
   int right;
 } Columns;
 
-static double latest_cpu(const ViewState *state)
-{
-  return state->history_count > 0 ? state->cpu_history[state->history_count - 1]
-                                  : 0.0;
-}
-
 static uint32_t level_color(double percent)
 {
   if (percent >= 75.0)
@@ -129,34 +123,13 @@ static void draw_cpu_card(const ViewState *state, int x, int width)
     return;
   }
 
-  double cpu = latest_cpu(state);
+  double cpu = state->cpu_percent;
   char value[16];
 
   snprintf(value, sizeof(value), "%.1f%%", cpu);
   draw_text(x + 2, y + 1, inner, THEME_FOREGROUND | DRAW_BOLD, THEME_BACKGROUND,
             value);
   draw_text(x + 2, y + 2, inner, THEME_SUBTLE, THEME_BACKGROUND, "all cores");
-
-  int spark = inner - 10;
-
-  if (spark > state->history_count)
-  {
-    spark = state->history_count;
-  }
-
-  if (spark > 0)
-  {
-    double values[VIEW_HISTORY_SIZE];
-    int first = state->history_count - spark;
-
-    for (int i = 0; i < spark; i++)
-    {
-      values[i] = state->cpu_history[first + i] / 100.0;
-    }
-
-    draw_sparkline(x + width - 2 - spark, y + 1, values, spark, THEME_ACCENT,
-                   THEME_BACKGROUND);
-  }
 
   draw_progress(x + 2, y + 3, inner, cpu / 100.0, level_color(cpu),
                 THEME_BACKGROUND);

@@ -9,8 +9,7 @@
 #include "sort.h"
 #include "system.h"
 
-#define VIEW_HISTORY_SIZE 32
-#define VIEW_NOTICE_SIZE  160
+#define VIEW_NOTICE_SIZE 160
 
 typedef struct ViewDialog
 {
@@ -27,8 +26,7 @@ typedef struct ViewState
   int *visible;
   int visible_count;
   SystemStats system;
-  double cpu_history[VIEW_HISTORY_SIZE];
-  int history_count;
+  double cpu_percent;
   SortKey sort_key;
   int selected;
   int scroll;

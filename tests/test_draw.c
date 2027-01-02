@@ -135,18 +135,6 @@ static void keeps_the_track_visible_on_a_selected_row(void)
   TEST_ASSERT_EQUAL_HEX32(THEME_SELECTED, terminal_background(3, 0));
 }
 
-static void draws_a_sparkline(void)
-{
-  const double values[4] = {0.0, 0.5, 1.0, 9.0};
-  const double negative[1] = {-1.0};
-
-  draw_clear(BG);
-  draw_sparkline(0, 0, values, 4, THEME_ACCENT, BG);
-  draw_sparkline(0, 1, negative, 1, THEME_ACCENT, BG);
-  expect_row(0, "\u2581\u2585\u2588\u2588");
-  TEST_ASSERT_EQUAL_HEX32(0x2581, terminal_glyph(0, 1));
-}
-
 static void draws_bars_with_gaps(void)
 {
   const double values[4] = {0.0, 25.0, 50.0, 400.0};
@@ -294,7 +282,6 @@ int main(void)
   RUN_TEST(keeps_progress_inside_the_bar);
   RUN_TEST(shows_a_little_progress);
   RUN_TEST(keeps_the_track_visible_on_a_selected_row);
-  RUN_TEST(draws_a_sparkline);
   RUN_TEST(draws_bars_with_gaps);
   RUN_TEST(brightens_bars_towards_the_top);
   RUN_TEST(draws_bars_in_a_single_row);

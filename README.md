@@ -16,7 +16,7 @@ processes from the keyboard.
   ◆ processik  8 cores
 
   ╭─ CPU ───────────────────╮ ╭─ Memory ────────────────╮ ╭─ Processes ─────────────╮
-  │ 23.7%               ▂▃▃ │ │ 6.2G                    │ │ 510                     │
+  │ 23.7%                   │ │ 6.2G                    │ │ 510                     │
   │ all cores               │ │ of 8.0G · 78% used      │ │ sorted by CPU           │
   │ ━━━━━                   │ │ ━━━━━━━━━━━━━━━━━━      │ │  4 running   1 stopped  │
   ╰─────────────────────────╯ ╰─────────────────────────╯ ╰─────────────────────────╯
@@ -36,10 +36,10 @@ processes from the keyboard.
 
 - **Interactive View:**
   A live dashboard in the terminal, styled after shadcn/ui's zinc theme:
-  system CPU with a usage history sparkline, memory in use, process counts and
-  a scrollable process table that refreshes every 1.5 seconds. It stays at the
-  top until you choose a process, then keeps your selection on it. Falls back to
-  256 colours when the terminal has no true colour.
+  system CPU, memory in use, process counts and a scrollable process table that
+  refreshes every 1.5 seconds. It stays at the top until you choose a process,
+  then keeps your selection on it. Falls back to 256 colours when the terminal
+  has no true colour.
 
 - **Process Listing:**
   Every running process with its PID and name, read straight from the

@@ -245,27 +245,6 @@ void draw_progress(int x, int y, int width, double fraction, uint32_t color,
   }
 }
 
-void draw_sparkline(int x, int y, const double *values, int count,
-                    uint32_t color, uint32_t background)
-{
-  for (int i = 0; i < count; i++)
-  {
-    int level = (int)((values[i] * 7) + 0.5);
-
-    if (level < 0)
-    {
-      level = 0;
-    }
-
-    if (level > 7)
-    {
-      level = 7;
-    }
-
-    put(x + i, y, GLYPH_LOWER_BLOCK + level, color, background);
-  }
-}
-
 static uint32_t blend(uint32_t dark, uint32_t light, int step, int steps)
 {
   uint32_t color = 0;
