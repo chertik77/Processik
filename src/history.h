@@ -1,7 +1,7 @@
 #ifndef PROCESSIK_HISTORY_H
 #define PROCESSIK_HISTORY_H
 
-#define HISTORY_SIZE        60
+#define HISTORY_SIZE        120
 #define HISTORY_INTERVAL_MS 1500
 
 typedef struct History

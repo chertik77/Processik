@@ -440,7 +440,12 @@ static void shows_process_details_with_charts(void)
   expect_shown("avg 50.0% \u00B7 peak 75.0%");
   expect_shown("50.0% ");
   expect_shown("low 1.0M \u00B7 peak 3.0M");
-  expect_shown("last 4 s");
+  expect_shown("3 min ago");
+  expect_shown(" now ");
+  expect_shown("75.0%  ");
+  expect_shown("37.5%  ");
+  expect_shown("3.0M  ");
+  expect_shown("1.5M  ");
   expect_shown("esc  close");
   TEST_ASSERT_EQUAL_HEX32(THEME_OVERLAY, terminal_foreground(4, 1));
 }
@@ -456,6 +461,82 @@ static void scales_the_chart_above_one_core(void)
   draw(&state, WIDTH, HEIGHT);
   expect_shown("1 thread ");
   expect_shown("avg 300.0% \u00B7 peak 400.0%");
+}
+
+static void labels_a_quiet_chart_with_one_percent(void)
+{
+  ViewState state = make_state();
+
+  history_push(&items[0].history, 0.2, MEGABYTE);
+  open_detail(&state, 0);
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("peak 0.2%");
+  expect_shown(" 1.0%  ");
+  expect_shown(" 0.5%  ");
+}
+
+static int tallest_bar(void)
+{
+  for (int x = WIDTH - 1; x >= 0; x--)
+  {
+    if (terminal_glyph(x, 11) == 0x2588)
+    {
+      return x;
+    }
+  }
+
+  return -1;
+}
+
+static void moves_bars_only_when_one_is_full(void)
+{
+  ViewState state = make_state();
+  const int newest = 82;
+
+  open_detail(&state, 0);
+
+  for (int i = 0; i < (HISTORY_SIZE * 2) + 1; i++)
+  {
+    history_push(&items[0].history, 1.0, MEGABYTE);
+  }
+
+  for (int i = 0; i < 3; i++)
+  {
+    history_push(&items[0].history, 90.0, MEGABYTE);
+    draw(&state, WIDTH, HEIGHT);
+    TEST_ASSERT_EQUAL_INT(newest, tallest_bar());
+  }
+
+  for (int i = 0; i < HISTORY_SIZE - 4; i++)
+  {
+    history_push(&items[0].history, 1.0, MEGABYTE);
+    draw(&state, WIDTH, HEIGHT);
+    TEST_ASSERT_EQUAL_INT(newest - 2 - (i / 4 * 2), tallest_bar());
+  }
+
+  for (int i = 0; i < 4; i++)
+  {
+    history_push(&items[0].history, 1.0, MEGABYTE);
+  }
+
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("peak 1.0%");
+}
+
+static void fits_the_details_in_a_small_window(void)
+{
+  ViewState state = make_state();
+
+  history_push(&items[0].history, 50.0, MEGABYTE);
+  open_detail(&state, 0);
+  draw(&state, 80, 17);
+  expect_shown("avg 50.0%");
+  expect_shown("50.0%  ");
+  expect_hidden("25.0%  ");
+  expect_shown("3 min ago");
+  expect_shown("esc  close");
+  TEST_ASSERT_EQUAL_HEX32(0x256D, terminal_glyph(3, 0));
+  TEST_ASSERT_EQUAL_HEX32(0x256F, terminal_glyph(75, 16));
 }
 
 static void explains_missing_history(void)
@@ -550,6 +631,9 @@ int main(void)
   RUN_TEST(shows_the_sort_choices);
   RUN_TEST(shows_process_details_with_charts);
   RUN_TEST(scales_the_chart_above_one_core);
+  RUN_TEST(labels_a_quiet_chart_with_one_percent);
+  RUN_TEST(moves_bars_only_when_one_is_full);
+  RUN_TEST(fits_the_details_in_a_small_window);
   RUN_TEST(explains_missing_history);
   RUN_TEST(skips_details_without_a_selection);
   RUN_TEST(asks_for_confirmation);

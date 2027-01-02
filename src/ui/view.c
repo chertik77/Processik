@@ -13,17 +13,22 @@
 #define CARD_HEIGHT 5
 #define TABLE_Y     (CARDS_Y + CARD_HEIGHT + 1)
 #define CPU_BAR     10
-#define CHART_ROWS  3
+#define BAR_SAMPLES 4
+#define CHART_BARS  (HISTORY_SIZE / BAR_SAMPLES)
+#define CHART_X     8
+#define CHART_WIDTH ((CHART_BARS * 2) - 1)
 
 typedef struct Section
 {
   const char *label;
   char value[24];
   char summary[64];
-  double values[HISTORY_SIZE];
-  int count;
+  char top[16];
+  char middle[16];
+  double bars[CHART_BARS];
   double max;
-  uint32_t color;
+  uint32_t dark;
+  uint32_t light;
 } Section;
 
 typedef struct Columns
@@ -538,6 +543,19 @@ static void draw_footer(const ViewState *state, int width, int height)
   }
 }
 
+static void add_to_bar(Section *section, const History *history, int position,
+                       double value)
+{
+  int newest = (history->start + history->count - 1) / BAR_SAMPLES;
+  int age = newest - ((history->start + position) / BAR_SAMPLES);
+  int bar = CHART_BARS - 1 - age;
+
+  if (bar >= 0 && value > section->bars[bar])
+  {
+    section->bars[bar] = value;
+  }
+}
+
 static void build_cpu_section(const History *history, Section *section)
 {
   double total = 0.0;
@@ -545,20 +563,23 @@ static void build_cpu_section(const History *history, Section *section)
   double latest = 0.0;
 
   section->label = "CPU";
-  section->count = history->count;
-  section->color = THEME_ACCENT;
+  section->dark = THEME_VIOLET_DARK;
+  section->light = THEME_VIOLET_LIGHT;
 
   for (int i = 0; i < history->count; i++)
   {
     double value = history->cpu_percent[history_slot(history, i)];
 
-    section->values[i] = value;
+    add_to_bar(section, history, i, value);
     total += value;
     peak = value > peak ? value : peak;
     latest = value;
   }
 
-  section->max = peak > 100.0 ? peak : 100.0;
+  section->max = peak > 1.0 ? peak : 1.0;
+  snprintf(section->top, sizeof(section->top), "%.1f%%", section->max);
+  snprintf(section->middle, sizeof(section->middle), "%.1f%%",
+           section->max / 2);
   snprintf(section->value, sizeof(section->value), "%.1f%%", latest);
   snprintf(section->summary, sizeof(section->summary),
            "avg %.1f%% \u00B7 peak %.1f%%", total / history->count, peak);
@@ -571,14 +592,14 @@ static void build_memory_section(const History *history, Section *section)
   unsigned long long latest = 0;
 
   section->label = "Memory";
-  section->count = history->count;
-  section->color = THEME_BLUE;
+  section->dark = THEME_BLUE_DARK;
+  section->light = THEME_BLUE_LIGHT;
 
   for (int i = 0; i < history->count; i++)
   {
     unsigned long long value = history->memory_bytes[history_slot(history, i)];
 
-    section->values[i] = (double)value;
+    add_to_bar(section, history, i, (double)value);
     low = i == 0 || value < low ? value : low;
     peak = value > peak ? value : peak;
     latest = value;
@@ -591,11 +612,21 @@ static void build_memory_section(const History *history, Section *section)
   format_bytes(latest, section->value, sizeof(section->value));
   format_bytes(low, low_text, sizeof(low_text));
   format_bytes(peak, peak_text, sizeof(peak_text));
+  format_bytes(peak, section->top, sizeof(section->top));
+  format_bytes(peak / 2, section->middle, sizeof(section->middle));
   snprintf(section->summary, sizeof(section->summary), "low %s \u00B7 peak %s",
            low_text, peak_text);
 }
 
-static void draw_section(const Section *section, int x, int y, int width)
+static void draw_axis_label(int x, int y, const char *text)
+{
+  int label_x = x + CHART_X - 2 - draw_text_width(text);
+
+  draw_text(label_x, y, CHART_X, THEME_DIM, THEME_BACKGROUND, text);
+}
+
+static void draw_section(const Section *section, int x, int y, int width,
+                         int rows)
 {
   int label_width =
       draw_text(x, y, width, THEME_MUTED, THEME_BACKGROUND, section->label);
@@ -606,8 +637,15 @@ static void draw_section(const Section *section, int x, int y, int width)
                     THEME_SUBTLE, THEME_BACKGROUND, section->summary);
   draw_text(x + width - value_width, y, 24, THEME_FOREGROUND | DRAW_BOLD,
             THEME_BACKGROUND, section->value);
-  draw_chart(x, y + 1, width, CHART_ROWS, section->values, section->count,
-             section->max, section->color);
+  draw_axis_label(x, y + 1, section->top);
+
+  if (rows % 2 == 0)
+  {
+    draw_axis_label(x, y + 1 + (rows / 2), section->middle);
+  }
+
+  draw_bars(x + CHART_X, y + 1, rows, section->bars, CHART_BARS, section->max,
+            section->dark, section->light);
 }
 
 static void draw_detail(const ViewState *state, int width, int height)
@@ -621,14 +659,15 @@ static void draw_detail(const ViewState *state, int width, int height)
 
   const Process *process = &list->items[state->visible[state->selected]];
   const History *history = &process->history;
-  int panel_width = HISTORY_SIZE + 6;
-  int panel_height = 17;
+  bool roomy = height >= 20;
+  int rows = roomy ? 4 : 3;
+  int panel_width = CHART_X + CHART_WIDTH + 6;
+  int panel_height = roomy ? 20 : 17;
   int x = (width - panel_width) / 2;
   int y = (height - panel_height) / 2;
   int inner = panel_width - 6;
   int left = x + 3;
   char subtitle[96];
-  char span[32];
 
   snprintf(subtitle, sizeof(subtitle), "PID %d \u00B7 user %s", process->pid,
            state->detail_user);
@@ -642,9 +681,6 @@ static void draw_detail(const ViewState *state, int width, int height)
              process->thread_count == 1 ? "thread" : "threads");
   }
 
-  snprintf(span, sizeof(span), "last %d s",
-           history->count * HISTORY_INTERVAL_MS / 1000);
-
   draw_dim(THEME_OVERLAY);
   draw_box(x, y, panel_width, panel_height, THEME_DIM);
   draw_text_clipped(left, y + 1, inner - 12, THEME_FOREGROUND | DRAW_BOLD,
@@ -657,7 +693,6 @@ static void draw_detail(const ViewState *state, int width, int height)
   int footer_y = y + panel_height - 2;
   int hint_width = draw_key_hint_width("esc", "close");
 
-  draw_text(left, footer_y, 16, THEME_DIM, THEME_BACKGROUND, span);
   draw_key_hint(left + inner - hint_width, footer_y, "esc", "close");
 
   if (history->count == 0)
@@ -677,12 +712,20 @@ static void draw_detail(const ViewState *state, int width, int height)
     return;
   }
 
-  Section section;
+  Section cpu = {0};
+  Section memory = {0};
+  char oldest[16];
+  int memory_y = y + 7 + rows;
+  int axis_y = memory_y + 1 + rows;
 
-  build_cpu_section(history, &section);
-  draw_section(&section, left, y + 5, inner);
-  build_memory_section(history, &section);
-  draw_section(&section, left, y + 10, inner);
+  snprintf(oldest, sizeof(oldest), "%d min ago",
+           HISTORY_SIZE * HISTORY_INTERVAL_MS / 60000);
+  build_cpu_section(history, &cpu);
+  build_memory_section(history, &memory);
+  draw_section(&cpu, left, y + 5, inner, rows);
+  draw_section(&memory, left, memory_y, inner, rows);
+  draw_text(left + CHART_X, axis_y, 16, THEME_DIM, THEME_BACKGROUND, oldest);
+  draw_text(left + inner - 3, axis_y, 3, THEME_DIM, THEME_BACKGROUND, "now");
 }
 
 static void draw_dialog(const ViewDialog *dialog, int width, int height)

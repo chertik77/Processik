@@ -46,10 +46,10 @@ processes from the keyboard.
   operating system — `libproc` on macOS and the `/proc` filesystem on Linux.
 
 - **Usage History and Details:**
-  Every process keeps its last 90 seconds of CPU and memory samples in a ring
-  buffer carried across refreshes. Press `Enter` for a live panel with charts,
-  average, low and peak values, plus the owner, thread count and full command
-  line.
+  Every process keeps its last 3 minutes of CPU and memory samples in a ring
+  buffer carried across refreshes. Press `Enter` for a live panel with bar
+  charts scaled to the process's own peak, average, low and peak values, plus
+  the owner, thread count and full command line.
 
 - **Search:**
   Press `/` and type to filter the table by name, PID or status, ignoring

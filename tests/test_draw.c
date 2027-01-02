@@ -147,26 +147,58 @@ static void draws_a_sparkline(void)
   TEST_ASSERT_EQUAL_HEX32(0x2581, terminal_glyph(0, 1));
 }
 
-static void draws_a_chart_from_the_right(void)
+static void draws_bars_with_gaps(void)
 {
-  const double values[4] = {25.0, 50.0, 100.0, 400.0};
+  const double values[4] = {0.0, 25.0, 50.0, 400.0};
 
   draw_clear(BG);
-  draw_chart(0, 0, 6, 2, values, 4, 100.0, THEME_BLUE);
-  expect_row(0, "    \u2588\u2588");
-  expect_row(1, "\u2581\u2581\u2584\u2588\u2588\u2588");
-  TEST_ASSERT_EQUAL_HEX32(THEME_SKELETON, terminal_foreground(0, 1));
-  TEST_ASSERT_EQUAL_HEX32(THEME_BLUE, terminal_foreground(2, 1));
+  draw_bars(0, 0, 2, values, 4, 100.0, THEME_BLUE_DARK, THEME_BLUE_LIGHT);
+  expect_row(1, "\u2581 \u2584 \u2588 \u2588");
+  TEST_ASSERT_EQUAL_HEX32(' ', terminal_glyph(4, 0));
+  TEST_ASSERT_EQUAL_HEX32(0x2588, terminal_glyph(6, 0));
+  TEST_ASSERT_EQUAL_HEX32(THEME_TRACK, terminal_foreground(0, 1));
 }
 
-static void draws_a_flat_chart_without_a_maximum(void)
+static void brightens_bars_towards_the_top(void)
 {
-  const double values[3] = {1.0, 2.0, 3.0};
+  const double values[1] = {3.0};
 
   draw_clear(BG);
-  draw_chart(0, 0, 3, 2, values, 3, 0.0, THEME_BLUE);
-  expect_row(1, "\u2581\u2581\u2581");
-  TEST_ASSERT_EQUAL_HEX32(THEME_SKELETON, terminal_foreground(2, 1));
+  draw_bars(0, 0, 3, values, 1, 3.0, 0x000000, 0x204060);
+  TEST_ASSERT_EQUAL_HEX32(0x000000, terminal_foreground(0, 2));
+  TEST_ASSERT_EQUAL_HEX32(0x102030, terminal_foreground(0, 1));
+  TEST_ASSERT_EQUAL_HEX32(0x204060, terminal_foreground(0, 0));
+}
+
+static void draws_bars_in_a_single_row(void)
+{
+  const double values[2] = {50.0, 100.0};
+
+  draw_clear(BG);
+  draw_bars(0, 0, 1, values, 2, 100.0, THEME_BLUE_DARK, THEME_BLUE_LIGHT);
+  expect_row(0, "\u2584 \u2588");
+  TEST_ASSERT_EQUAL_HEX32(THEME_BLUE_DARK, terminal_foreground(2, 0));
+}
+
+static void shows_the_smallest_value_as_a_bar(void)
+{
+  const double values[2] = {0.001, 0.0};
+
+  draw_clear(BG);
+  draw_bars(0, 0, 2, values, 2, 100.0, THEME_BLUE_DARK, THEME_BLUE_LIGHT);
+  TEST_ASSERT_EQUAL_HEX32(0x2581, terminal_glyph(0, 1));
+  TEST_ASSERT_EQUAL_HEX32(THEME_BLUE_DARK, terminal_foreground(0, 1));
+  TEST_ASSERT_EQUAL_HEX32(THEME_TRACK, terminal_foreground(2, 1));
+}
+
+static void draws_flat_bars_without_a_maximum(void)
+{
+  const double values[2] = {1.0, 2.0};
+
+  draw_clear(BG);
+  draw_bars(0, 0, 2, values, 2, 0.0, THEME_BLUE_DARK, THEME_BLUE_LIGHT);
+  expect_row(1, "\u2581 \u2581");
+  TEST_ASSERT_EQUAL_HEX32(THEME_TRACK, terminal_foreground(2, 1));
 }
 
 static void draws_badges_and_key_hints(void)
@@ -263,8 +295,11 @@ int main(void)
   RUN_TEST(shows_a_little_progress);
   RUN_TEST(keeps_the_track_visible_on_a_selected_row);
   RUN_TEST(draws_a_sparkline);
-  RUN_TEST(draws_a_chart_from_the_right);
-  RUN_TEST(draws_a_flat_chart_without_a_maximum);
+  RUN_TEST(draws_bars_with_gaps);
+  RUN_TEST(brightens_bars_towards_the_top);
+  RUN_TEST(draws_bars_in_a_single_row);
+  RUN_TEST(shows_the_smallest_value_as_a_bar);
+  RUN_TEST(draws_flat_bars_without_a_maximum);
   RUN_TEST(draws_badges_and_key_hints);
   RUN_TEST(draws_dots);
   RUN_TEST(moves_a_highlight_across_the_skeleton);

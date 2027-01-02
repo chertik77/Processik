@@ -266,47 +266,57 @@ void draw_sparkline(int x, int y, const double *values, int count,
   }
 }
 
-void draw_chart(int x, int y, int width, int height, const double *values,
-                int count, double max, uint32_t color)
+static uint32_t blend(uint32_t dark, uint32_t light, int step, int steps)
 {
-  int offset = width - count;
+  uint32_t color = 0;
 
-  for (int column = 0; column < width; column++)
+  for (uint32_t shift = 0; shift <= 16; shift += 8)
   {
-    int index = column - offset;
-    double fraction = 0.0;
+    int from = (int)((dark >> shift) & 0xFFU);
+    int to = (int)((light >> shift) & 0xFFU);
 
-    if (index >= 0 && max > 0.0)
+    color |= (uint32_t)(from + ((to - from) * step / steps)) << shift;
+  }
+
+  return color;
+}
+
+static int bar_eighths(double value, double max, int height)
+{
+  if (value <= 0.0 || max <= 0.0)
+  {
+    return 0;
+  }
+
+  int eighths = (int)((value / max * height * 8) + 0.5);
+
+  return eighths > 0 ? eighths : 1;
+}
+
+void draw_bars(int x, int y, int height, const double *values, int count,
+               double max, uint32_t dark, uint32_t light)
+{
+  int steps = height > 1 ? height - 1 : 1;
+
+  for (int i = 0; i < count; i++)
+  {
+    int eighths = bar_eighths(values[i], max, height);
+    int bar_x = x + (i * 2);
+
+    if (eighths == 0)
     {
-      fraction = values[index] / max;
+      put(bar_x, y + height - 1, GLYPH_LOWER_BLOCK, THEME_TRACK,
+          THEME_BACKGROUND);
     }
 
-    if (fraction > 1.0)
-    {
-      fraction = 1.0;
-    }
-
-    int eighths = (int)((fraction * height * 8) + 0.5);
-
-    for (int row = 0; row < height; row++)
+    for (int row = 0; row < height && eighths > row * 8; row++)
     {
       int filled = eighths - (row * 8);
-      int cell_y = y + height - 1 - row;
+      uint32_t glyph =
+          filled >= 8 ? GLYPH_FULL_BLOCK : GLYPH_LOWER_BLOCK + filled - 1;
 
-      if (filled >= 8)
-      {
-        put(x + column, cell_y, GLYPH_FULL_BLOCK, color, THEME_BACKGROUND);
-      }
-      else if (filled > 0)
-      {
-        put(x + column, cell_y, GLYPH_LOWER_BLOCK + filled - 1, color,
-            THEME_BACKGROUND);
-      }
-      else if (row == 0)
-      {
-        put(x + column, cell_y, GLYPH_LOWER_BLOCK, THEME_SKELETON,
-            THEME_BACKGROUND);
-      }
+      put(bar_x, y + height - 1 - row, glyph, blend(dark, light, row, steps),
+          THEME_BACKGROUND);
     }
   }
 }
