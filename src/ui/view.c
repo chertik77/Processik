@@ -319,7 +319,11 @@ static void draw_row(const Process *process, const Columns *columns, int y,
 
     draw_progress(columns->cpu, y, CPU_BAR, cpu / 100.0, level_color(cpu),
                   background);
-    snprintf(text, sizeof(text), "%5.1f%%", cpu);
+
+    char percent[16];
+
+    format_percent(cpu, percent, sizeof(percent));
+    snprintf(text, sizeof(text), "%6s", percent);
     draw_text(columns->cpu + CPU_BAR + 1, y, 6, THEME_MUTED, background, text);
   }
   else
@@ -561,12 +565,17 @@ static void build_cpu_section(const History *history, Section *section)
   }
 
   section->max = peak > 1.0 ? peak : 1.0;
-  snprintf(section->top, sizeof(section->top), "%.1f%%", section->max);
-  snprintf(section->middle, sizeof(section->middle), "%.1f%%",
-           section->max / 2);
-  snprintf(section->value, sizeof(section->value), "%.1f%%", latest);
-  snprintf(section->summary, sizeof(section->summary),
-           "avg %.1f%% \u00B7 peak %.1f%%", total / history->count, peak);
+  format_percent(section->max, section->top, sizeof(section->top));
+  format_percent(section->max / 2, section->middle, sizeof(section->middle));
+  format_percent(latest, section->value, sizeof(section->value));
+
+  char average_text[16];
+  char peak_text[16];
+
+  format_percent(total / history->count, average_text, sizeof(average_text));
+  format_percent(peak, peak_text, sizeof(peak_text));
+  snprintf(section->summary, sizeof(section->summary), "avg %s \u00B7 peak %s",
+           average_text, peak_text);
 }
 
 static void build_memory_section(const History *history, Section *section)

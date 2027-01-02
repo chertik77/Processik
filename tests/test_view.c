@@ -550,6 +550,21 @@ static void fits_the_details_in_a_small_window(void)
   TEST_ASSERT_EQUAL_HEX32(0x256F, terminal_glyph(75, 16));
 }
 
+static void shows_cpu_use_above_ten_cores(void)
+{
+  ViewState state = make_state();
+
+  items[0].cpu_percent = 1600.0;
+  history_push(&items[0].history, 1600.0, MEGABYTE);
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("\u2501  1600%  ");
+  expect_shown("\u2501  50.0%  ");
+  open_detail(&state, 0);
+  draw(&state, WIDTH, HEIGHT);
+  expect_shown("avg 1600% \u00B7 peak 1600%");
+  expect_shown("\u2502   1600%  ");
+}
+
 static void explains_missing_history(void)
 {
   ViewState state = make_state();
@@ -650,6 +665,7 @@ int main(void)
   RUN_TEST(labels_a_quiet_chart_with_one_percent);
   RUN_TEST(moves_bars_only_when_one_is_full);
   RUN_TEST(fits_the_details_in_a_small_window);
+  RUN_TEST(shows_cpu_use_above_ten_cores);
   RUN_TEST(explains_missing_history);
   RUN_TEST(skips_details_without_a_selection);
   RUN_TEST(asks_for_confirmation);
